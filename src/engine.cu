@@ -358,7 +358,23 @@ std::vector<int> Engine::sample_block(int n, int past, int pos0, const GenConfig
       fwrite(xin.data(), sizeof(float), nd, io.steps);
     }
     run_forward(true, res.blocks == 0 && i == 0 ? "b0s0" : "denoise");
+    static const bool profile = getenv("FLUNG_PROFILE") != nullptr;
+    cudaEvent_t e0, e1;
+    if (profile) {
+      CK(cudaEventCreate(&e0));
+      CK(cudaEventCreate(&e1));
+      CK(cudaEventRecord(e0, st_));
+    }
     clean_estimate(logits_, head_bias_, V_, cfg.temperature, cfg.top_p, argmax_, kidx_, kw_, kcnt_, kcap_, embed_, x0_, st_);
+    if (profile) {
+      float ms = 0;
+      CK(cudaEventRecord(e1, st_));
+      CK(cudaEventSynchronize(e1));
+      CK(cudaEventElapsedTime(&ms, e0, e1));
+      prof_ms_["sampler"] += ms;
+      CK(cudaEventDestroy(e0));
+      CK(cudaEventDestroy(e1));
+    }
     CK(cudaMemcpyAsync(ids.data(), argmax_, n * sizeof(int), cudaMemcpyDeviceToHost, st_));
     CK(cudaMemcpyAsync(cnt.data(), kcnt_, BLK * sizeof(int), cudaMemcpyDeviceToHost, st_));
     CK(cudaStreamSynchronize(st_));

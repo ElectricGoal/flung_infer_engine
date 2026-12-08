@@ -27,7 +27,7 @@ cmake -S . -B build -G Ninja && ninja -C build
 ```
 `tools/flung` prints the reply and a stats line (tok/s, forwards/block, ms/forward, peak VRAM).
 Raw engine: `build/flung_engine out/flung8b.eng [--steps 64|32] [--seed N] [--max-new N] [--ctx N]
-[--acc16] [--kv-fp8] < ids.txt` (one prompt of token ids per line, JSON result per line).
+[--acc32] [--kv-fp8] < ids.txt` (one prompt of token ids per line, JSON result per line).
 
 From the Mac repo: `./sync.sh 'ninja -C build'` rsyncs (excluding models/, golden/, eval/, env/, .venv/)
 and runs a command on the laptop.
@@ -38,7 +38,7 @@ and runs a command on the laptop.
 FLUNG_DUMP=out/dump.bin build/flung_engine out/flung8b.eng --max-new 1 < ids.txt   # per-layer dump
 .venv/bin/python tests/parity_layers.py models/flung-8b out/flung8b.eng out/dump.bin "$(cat ids.txt)"
 tests/replay_golden.sh natalia_s64 [engine file] [engine args]  # vs golden/<run> (teacher-forced + free)
-FLUNG_PROFILE=1 build/flung_engine out/flung8b.eng --acc16 < ids.txt   # per-op ms per forward
+FLUNG_PROFILE=1 build/flung_engine out/flung8b.eng < ids.txt   # per-op ms per forward
 ```
 GPU jobs on the shared laptop run under `flock /tmp/flung-gpu.lock`.
 
