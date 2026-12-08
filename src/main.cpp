@@ -1,5 +1,6 @@
 // flung_engine ENGINE_FILE [--steps 64] [--stable-stop 4] [--temperature 0.3] [--top-p 0.9] [--seed 1973]
-//              [--max-new 2048] [--ctx 4096] [--end-id 151645] [--noise FILE] [--repeat N]
+//              [--max-new 2048] [--ctx 4096] [--end-id 151645] [--noise FILE] [--force FILE] [--step-dump FILE]
+//              [--acc16]  (trunk GEMMs accumulate each 64-k tile in fp16: ~1.7x faster)
 // Reads one prompt per stdin line as space/comma separated token ids; writes one JSON line per prompt.
 #include <cstring>
 #include <iostream>
@@ -15,8 +16,10 @@ int main(int argc, char** argv) {
   }
   GenConfig cfg;
   int ctx = 4096;
+  bool acc16 = false;
   for (int i = 2; i < argc; i++) {
     const std::string a = argv[i];
+    if (a == "--acc16") { acc16 = true; continue; }
     if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", a.c_str()); return 2; }
     const char* v = argv[++i];
     if (a == "--steps") cfg.steps = atoi(v);
@@ -28,6 +31,8 @@ int main(int argc, char** argv) {
     else if (a == "--ctx") ctx = atoi(v);
     else if (a == "--end-id") cfg.end_id = atoi(v);
     else if (a == "--noise") cfg.noise_file = v;
+    else if (a == "--force") cfg.force_file = v;
+    else if (a == "--step-dump") cfg.step_dump = v;
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
   }
   if (ctx < 256 || ctx > 16384 || cfg.steps < 2 || cfg.stable_stop < 0 || cfg.stable_stop > cfg.steps ||
@@ -36,7 +41,7 @@ int main(int argc, char** argv) {
     return 2;
   }
   try {
-    Engine eng(argv[1], ctx, cfg.steps);
+    Engine eng(argv[1], ctx, cfg.steps, acc16);
     fprintf(stderr, "loaded: weights %.0f MB, VRAM used %.0f MB\n", eng.weights_mb(), eng.vram_used_mb());
     std::string line;
     while (std::getline(std::cin, line)) {

@@ -12,7 +12,8 @@ struct GenConfig {
   unsigned long long seed = 1973;
   int end_id = 151645;              // <|im_end|>
   std::string noise_file;           // replay: raw fp32 draws in RNG order, each [n, 3584]
-  std::string dump_dir;             // parity: dump per-step tensors
+  std::string force_file;           // parity: teacher forcing (tools/golden_to_raw.py force.raw)
+  std::string step_dump;            // parity: per step [block, step, n], x_in, argmax, x0
 };
 
 struct GenResult {
@@ -24,7 +25,7 @@ struct GenResult {
 
 class Engine {
  public:
-  Engine(const std::string& path, int ctx, int steps);
+  Engine(const std::string& path, int ctx, int steps, bool acc16 = false);
   ~Engine();
   Engine(const Engine&) = delete;
   Engine& operator=(const Engine&) = delete;
@@ -37,9 +38,13 @@ class Engine {
   void forward(bool head, FILE* dump = nullptr);
   void run_graph(bool head);
   void set_params(int n, int past, int pos0, const half* mod);
-  void clean_pass(const int* ids_host, int n, int past, int pos0);
+  struct Io {
+    FILE *noise = nullptr, *force = nullptr, *steps = nullptr;
+  };
+  void clean_pass(const int* ids_host, int n, int past, int pos0, const char* tag);
+  void run_forward(bool head, const char* tag);
   std::vector<int> sample_block(int n, int past, int pos0, const GenConfig& cfg, unsigned& draw, int& nfe,
-                                GenResult& res, FILE* noise_f);
+                                GenResult& res, Io& io);
   void draw_noise(float* dst, int n, const GenConfig& cfg, unsigned& draw, FILE* noise_f);
 
   int L_ = 0, V_ = 0, cap_ = 0, steps_ = 0;

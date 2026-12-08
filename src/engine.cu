@@ -33,7 +33,7 @@ T* dalloc(size_t n) {
 
 }  // namespace
 
-Engine::Engine(const std::string& path, int ctx, int steps) : steps_(steps) {
+Engine::Engine(const std::string& path, int ctx, int steps, bool acc16) : steps_(steps) {
   FILE* f = fopen(path.c_str(), "rb");
   if (!f) throw std::runtime_error("cannot open " + path);
   char magic[8];
@@ -111,6 +111,7 @@ Engine::Engine(const std::string& path, int ctx, int steps) : steps_(steps) {
     proj_.push_back(lin(b + "attn.proj"));
     mlp0_.push_back(lin(b + "mlp.0"));
     mlp2_.push_back(lin(b + "mlp.2"));
+    for (auto* v : {&qkv_, &proj_, &mlp0_, &mlp2_}) v->back().acc16 = acc16;
     qn_.push_back(static_cast<const float*>(ptr(b + "q_norm")));
     kn_.push_back(static_cast<const float*>(ptr(b + "k_norm")));
   }
@@ -268,22 +269,34 @@ void Engine::set_params(int n, int past, int pos0, const half* mod) {
   CK(cudaMemcpyAsync(params_, params_host_, sizeof(FwdParams), cudaMemcpyHostToDevice, st_));
 }
 
-void Engine::clean_pass(const int* ids_host, int n, int past, int pos0) {
+void Engine::clean_pass(const int* ids_host, int n, int past, int pos0, const char* tag) {
   set_params(n, past, pos0, mod_clean_);
   CK(cudaMemcpyAsync(ids_dev_, ids_host, n * sizeof(int), cudaMemcpyHostToDevice, st_));
   clean_embed(ids_dev_, embed_, xin_, params_, st_);
-  static const char* dump_path = getenv("FLUNG_DUMP");  // parity: dump the first clean pass per layer
-  static bool dumped = false;
-  if (dump_path && !dumped) {
-    FILE* f = fopen(dump_path, "wb");
-    if (!f) throw std::runtime_error(std::string("cannot write ") + dump_path);
+  run_forward(false, tag);
+}
+
+// Parity: FLUNG_DUMP=file FLUNG_DUMP_AT=prefill0|lastprefill|b0s0 dumps h_in, h_00..h_33, logits of that pass.
+void Engine::run_forward(bool head, const char* tag) {
+  static const char* path = getenv("FLUNG_DUMP");
+  static const char* at = getenv("FLUNG_DUMP_AT");
+  static bool done = false;
+  if (path && !done && strcmp(at ? at : "prefill0", tag) == 0) {
+    FILE* f = fopen(path, "wb");
+    if (!f) throw std::runtime_error(std::string("cannot write ") + path);
     forward(true, f);
     fclose(f);
-    dumped = true;
+    done = true;
     return;
   }
-  run_graph(false);
+  run_graph(head);
 }
+
+namespace {
+void read_exact(FILE* f, void* dst, size_t bytes, const char* what) {
+  if (fread(dst, 1, bytes, f) != bytes) throw std::runtime_error(std::string("short read: ") + what);
+}
+}  // namespace
 
 void Engine::draw_noise(float* dst, int n, const GenConfig& cfg, unsigned& draw, FILE* noise_f) {
   if (noise_f) {
@@ -299,35 +312,73 @@ void Engine::draw_noise(float* dst, int n, const GenConfig& cfg, unsigned& draw,
 }
 
 std::vector<int> Engine::sample_block(int n, int past, int pos0, const GenConfig& cfg, unsigned& draw, int& nfe,
-                                      GenResult& res, FILE* noise_f) {
-  draw_noise(x_, n, cfg, draw, noise_f);
+                                      GenResult& res, Io& io) {
+  const size_t nd = static_cast<size_t>(n) * D;
+  std::vector<float> hbuf;
+  int forced_steps = 0;
+  std::vector<int> forced_ids(n);
+  if (io.force) {  // teacher forcing: [nsteps, n, ids[n]] then per step x_in[n*D], hint[n*D]
+    int hdr[2];
+    read_exact(io.force, hdr, sizeof(hdr), "force header");
+    if (hdr[1] != n) throw std::runtime_error("force file block size mismatch");
+    forced_steps = hdr[0];
+    read_exact(io.force, forced_ids.data(), n * sizeof(int), "force ids");
+    hbuf.assign(static_cast<size_t>(BLK) * D, 0.f);
+  } else {
+    draw_noise(x_, n, cfg, draw, io.noise);
+  }
   CK(cudaMemsetAsync(x0_, 0, sizeof(float) * BLK * D, st_));  // hint = 0
   std::vector<int> ids(n), prev;
   std::vector<int> cnt(BLK);
   int unchanged = 0;
-  for (int i = 0; i < cfg.steps; i++) {
+  const int nsteps = io.force ? forced_steps : cfg.steps;
+  for (int i = 0; i < nsteps; i++) {
     const double* sc = &sched_[i * 5];  // t, s, t_next, a, std
-    draw_noise(z_, n, cfg, draw, noise_f);
-    backtrack(x_, z_, x0_, xin_, static_cast<float>(sc[3]), static_cast<float>(sc[4]), n, st_);
+    if (io.force) {
+      read_exact(io.force, hbuf.data(), nd * sizeof(float), "force x_in");
+      CK(cudaMemcpyAsync(x_, hbuf.data(), hbuf.size() * sizeof(float), cudaMemcpyHostToDevice, st_));
+      CK(cudaStreamSynchronize(st_));
+      read_exact(io.force, hbuf.data(), nd * sizeof(float), "force hint");
+      CK(cudaMemcpyAsync(x0_, hbuf.data(), hbuf.size() * sizeof(float), cudaMemcpyHostToDevice, st_));
+      backtrack(x_, z_, x0_, xin_, 1.f, 0.f, n, st_);  // just packs [x | hint]; z_ is finite (zeroed)
+    } else {
+      draw_noise(z_, n, cfg, draw, io.noise);
+      backtrack(x_, z_, x0_, xin_, static_cast<float>(sc[3]), static_cast<float>(sc[4]), n, st_);
+    }
     set_params(n, past, pos0, mod_ + static_cast<size_t>(i) * L_ * 6 * D);
-    run_graph(true);
+    if (io.steps) {
+      CK(cudaStreamSynchronize(st_));
+      std::vector<float> xin(nd);
+      CK(cudaMemcpy(xin.data(), x_, nd * sizeof(float), cudaMemcpyDeviceToHost));
+      const int hdr[3] = {res.blocks, i, n};
+      fwrite(hdr, sizeof(int), 3, io.steps);
+      fwrite(xin.data(), sizeof(float), nd, io.steps);
+    }
+    run_forward(true, res.blocks == 0 && i == 0 ? "b0s0" : "denoise");
     clean_estimate(logits_, head_bias_, V_, cfg.temperature, cfg.top_p, argmax_, kidx_, kw_, kcnt_, kcap_, embed_, x0_, st_);
     CK(cudaMemcpyAsync(ids.data(), argmax_, n * sizeof(int), cudaMemcpyDeviceToHost, st_));
     CK(cudaMemcpyAsync(cnt.data(), kcnt_, BLK * sizeof(int), cudaMemcpyDeviceToHost, st_));
     CK(cudaStreamSynchronize(st_));
+    if (io.steps) {
+      std::vector<float> x0(nd);
+      CK(cudaMemcpy(x0.data(), x0_, nd * sizeof(float), cudaMemcpyDeviceToHost));
+      fwrite(ids.data(), sizeof(int), n, io.steps);
+      fwrite(x0.data(), sizeof(float), nd, io.steps);
+    }
     nfe++;
     for (int r = 0; r < n; r++) {
       res.max_nucleus = std::max(res.max_nucleus, cnt[r]);
       res.nucleus_overflow += cnt[r] > kcap_;
     }
+    if (io.force) continue;
     if (!prev.empty()) unchanged = ids == prev ? unchanged + 1 : 0;
     if (i == cfg.steps - 1) return ids;
     prev = ids;
-    draw_noise(z_, n, cfg, draw, noise_f);  // drawn before an early stop too (RNG stream)
+    draw_noise(z_, n, cfg, draw, io.noise);  // drawn before an early stop too (RNG stream)
     arrival(x_, x0_, z_, static_cast<float>(sc[2]), st_);
     if (cfg.stable_stop && unchanged >= cfg.stable_stop) return ids;
   }
-  return ids;
+  return io.force ? forced_ids : ids;
 }
 
 GenResult Engine::generate(const std::vector<int>& prompt, const GenConfig& cfg) {
@@ -337,15 +388,21 @@ GenResult Engine::generate(const std::vector<int>& prompt, const GenConfig& cfg)
   const int pad = (BLK - len % BLK) % BLK;
   const int budget = std::min(cfg.max_new_tokens, cap_ - 2 * BLK - len);
   if (len == 0 || budget <= 0) throw std::runtime_error("prompt empty or longer than the context capacity");
-  FILE* noise_f = nullptr;
-  if (!cfg.noise_file.empty() && !(noise_f = fopen(cfg.noise_file.c_str(), "rb")))
-    throw std::runtime_error("cannot open noise file " + cfg.noise_file);
+  Io io;
+  auto open = [](const std::string& path, const char* mode) {
+    FILE* f = path.empty() ? nullptr : fopen(path.c_str(), mode);
+    if (!path.empty() && !f) throw std::runtime_error("cannot open " + path);
+    return f;
+  };
+  io.noise = open(cfg.noise_file, "rb");
+  io.force = open(cfg.force_file, "rb");
+  io.steps = open(cfg.step_dump, "wb");
 
   auto t0 = Clock::now();
   int past = 0;
   for (int start = 0; start < len;) {
     const int end = std::min(len, start + BLK - (pad + start) % BLK);
-    clean_pass(prompt.data() + start, end - start, past, pad + start);
+    clean_pass(prompt.data() + start, end - start, past, pad + start, end == len ? "lastprefill" : start == 0 ? "prefill0" : "prefill");
     past += end - start;
     start = end;
   }
@@ -357,17 +414,18 @@ GenResult Engine::generate(const std::vector<int>& prompt, const GenConfig& cfg)
   int produced = 0;
   while (produced < budget) {
     const int n = std::min(BLK, budget - produced);
-    std::vector<int> ids = sample_block(n, past, pad + past, cfg, draw, res.forwards, res, noise_f);
+    std::vector<int> ids = sample_block(n, past, pad + past, cfg, draw, res.forwards, res, io);
     res.ids.insert(res.ids.end(), ids.begin(), ids.end());
     res.blocks++;
     produced += n;
     if (std::find(ids.begin(), ids.end(), cfg.end_id) != ids.end() || produced >= budget) break;
-    clean_pass(ids.data(), n, past, pad + past);
+    clean_pass(ids.data(), n, past, pad + past, "commit");
     past += n;
   }
   CK(cudaStreamSynchronize(st_));
   res.decode_ms = ms_since(t0);
-  if (noise_f) fclose(noise_f);
+  for (FILE* f : {io.noise, io.force, io.steps})
+    if (f) fclose(f);
   auto e = std::find(res.ids.begin(), res.ids.end(), cfg.end_id);
   res.reply.assign(res.ids.begin(), e);
   return res;
