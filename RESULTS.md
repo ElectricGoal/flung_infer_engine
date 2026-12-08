@@ -166,8 +166,94 @@ Graphed ms/forward, seed 1973, prompts gsm8k0 / humaneval0 / chat0 / natalia:
 - s32: 54.2 / 56.5 / 56.0 / 58.3.
 - This is roughly the GPTQ default (54-65 ms); the W8 GEMMs are slower per byte than W4.
 
+## Binary used for the eval rows
+- Since 20:02 on 2026-12-08, the laptop's `build/flung_engine` is built from commit 0a205fd.
+  Its sha256 is d875be46e18491342f762ef9698de14841ac12d2110eb618391141d0ff86a08d.
+- 0a205fd adds per-row fp8 KV exponents.
+- The previous build was from d2dc914; source-wise it is the same as 8c36906.
+- The fp16 KV path is bit-identical across that change: `out/flung8b_gptq.eng`, gsm8k0, s64, seed 1973.
+  - Output ids are identical (128/128, 14 forwards per block) in 5 runs: 2 with the 8c36906 build, 3 with 0a205fd.
+  - In the A/B repeat, 0a205fd takes 52.4-55.5 ms/forward and 8c36906 takes 54.3-55.5.
+
+## Per-row fp8 KV scales (commit 0a205fd)
+- Each (layer, head, token) row of K and of V is stored as e4m3 codes plus an int8 exponent e.
+- e is chosen so the row's absmax times 2^-e lands in (224, 448]; it is clamped to [-24, 7].
+- Attention multiplies by 2^e while widening the codes to fp16.
+- Cost: 1 byte per 64 B row, +1.6% of fp8 KV.
+- No calibration is needed, and a later prompt can never exceed the scale.
+- `FLUNG_KV_UNSCALED=1` writes e = 0 (the old unscaled e4m3) for A/B.
+
+## qkv+proj W8 engine (`out/flung8b_qp.eng`, `recipes/qp.json`)
+- Built from GPTQ W4 with qkv and proj in W8 in every block (68 matrices); 5.49 GB, weights 5439 MB in VRAM.
+- Converter relerr: 0.006 on the W8 matrices.
+
+### VRAM after load, fp8 KV
+| ctx | VRAM after load |
+|---|---|
+| 4096 | 6796 MB (peak 6807 MB) |
+| 6144 | 7304 MB |
+| 8192 | 7811 MB |
+
+- Max ctx under 7.3 GB is ~6.0k with fp8 KV, and ~2.9k with fp16 KV (interpolated from the KV size, not measured).
+- So 4k context needs `--kv-fp8`.
+
+### Parity
+Natalia teacher-forced argmax agreement:
+
+| KV cache | s64 | s32 |
+|---|---|---|
+| fp8, scaled | 98.79% | 97.21% |
+| fp8, unscaled | 98.77% | 97.54% |
+| GPTQ engine with fp16 KV, for reference | 98.6% | 97.6% |
+
+- Both the gain over GPTQ and the scaled vs unscaled difference are within noise on this one prompt.
+- Free replay at s64: 20 forwards per block (golden: 44).
+
+### Speed and long context
+- Graphed ms/forward with fp8 KV:
+  - s64: 59.4 / 66.5 / 60.9 / 59.5 for gsm8k0 / humaneval0 / chat0 / natalia.
+  - s32: 61.1 / 66.7 / 59.2 / 57.4 for the same prompts.
+- The code word in a 3791-token prompt is recalled at ctx 4096 with fp8 KV, with a peak of 6807 MB.
+
+## proj W8 + late down W8 engine (`out/flung8b_pd.eng`, `recipes/pd.json`)
+- proj is W8 in every block, and mlp.2 is W8 in blocks 18-33 (50 matrices).
+- The file is 5.11 GB, and the weights take 5059 MB in VRAM.
+
+### VRAM after load
+| KV | ctx | VRAM |
+|---|---|---|
+| fp16 | 3584 | 7213 MB |
+| fp16 | 3840 | 7335 MB |
+| fp16 | 4096 | 7461 MB (peak 7471 MB) |
+| fp16 | 4352 | 7587 MB |
+| fp8 | 4096 | 6416 MB |
+| fp8 | 6144 | 6924 MB |
+| fp8 | 8192 | 7431 MB |
+
+- Max ctx under 7.3 GB is ~3.7k with fp16 KV and ~7.6k with fp8 KV.
+- ctx 4096 with fp16 KV peaks at 7471 MB, which is the ~7.45 GB target.
+
+### Parity
+Natalia teacher-forced argmax agreement:
+
+| KV cache | s64 | s32 |
+|---|---|---|
+| fp16 | 98.95% | 97.77% |
+| fp8, scaled | 98.97% | 97.88% |
+| fp8, unscaled | 98.92% | 97.88% |
+
+- This is the highest of the W4-based engines on this prompt. GPTQ gives 98.6% / 97.6%, and qp gives 98.79% / 97.21% with fp8 KV.
+- The margin is still a few tokens out of 1.8k-5.6k.
+- Free replay at s64: 33 forwards per block with fp16 KV and 40 with fp8 KV (golden: 44).
+
+### Speed and long context
+- Graphed ms/forward with fp16 KV:
+  - s64: 58.5 / 63.6 / 64.1 / 67.9 for gsm8k0 / humaneval0 / chat0 / natalia.
+  - s32: 62.9 / 66.1 / 64.5 / 58.9 for the same prompts.
+- The code word in a 3791-token prompt is recalled at ctx 4096 with fp16 KV, with a peak of 7471 MB.
+
 ## Known gaps
 - W4 quality: free-run trajectories diverge from bf16 earlier than the W8 control does.
-- FP8 KV is unscaled e4m3.
+- FP8 KV scales (per-row, 0a205fd) show no measurable parity effect vs unscaled on natalia in any engine tested.
 - `--a8` is opt-in: it costs ~0.1-0.8 pt of teacher-forced agreement on one golden prompt. It has not been run through the task eval.
 - Converter peak RSS was 11 GB with mmap reads; it was not re-measured after the switch to plain reads.
