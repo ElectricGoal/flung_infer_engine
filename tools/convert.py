@@ -3,7 +3,7 @@
 
 Streams tensor by tensor with plain reads; peak RSS is reported in RESULTS.md.
 Format: see PLAN.md "Engine weight format". Usage:
-  python tools/convert.py models/flung-8b out/flung8b.eng [--recipe recipe.json] [--qoverride q.safetensors]
+  python tools/convert.py models/flung-8b out/flung8b.eng [--recipe recipe.json] [--gptq golden/quant/gptq]
 """
 from __future__ import annotations
 
@@ -245,25 +245,33 @@ class Writer:
             raise RuntimeError(f"tensors not written: {sorted(missing)[:5]} ...")
 
 
-def load_overrides(path: str | None) -> SafeTensors | None:
-    """Hook for AWQ/GPTQ results: '{lin}.qcodes' (uint8 [N,K]) + '{lin}.scale'/'{lin}.min' (f16 [K/128,N])."""
-    if not path:
-        return None
-    from safetensors.torch import load_file
+class Gptq:
+    """the GPTQ codes (golden/quant/gptq/L{ii}.safetensors): w = (q - zero) * scale, g128 along K.
+    Mapped to the engine form w = q * s + m with s = scale, m = -zero * scale (fp16)."""
 
-    return load_file(path)
+    def __init__(self, path: str | None):
+        self.path = path
+
+    def get(self, name: str):
+        m = re.fullmatch(r"blocks\.(\d+)\.(attn\.qkv|attn\.proj|mlp\.0|mlp\.2)", name)
+        if not self.path or not m:
+            return None
+        from safetensors.torch import load_file
+
+        t = load_file(os.path.join(self.path, f"L{int(m.group(1)):02d}.safetensors"))
+        q, sc, z = (t[f"{m.group(2)}.weight.{k}"] for k in ("q", "scale", "zero"))
+        s = sc.t().contiguous()
+        return q.contiguous(), s, (-(z.float()) * s.float().t()).t().half().contiguous()
 
 
-def convert_linear(w: Writer, st: SafeTensors, name: str, meta: dict, src: str, overrides):
+def convert_linear(w: Writer, st: SafeTensors, name: str, meta: dict, src: str, gptq: Gptq):
     bits = meta["bits"]
     wt = st.get(src)
     if bits == 16:
         w.put(f"{name}.qweight", pack_frags(wt.half(), 16))
         return 0.0
-    if overrides is not None and f"{name}.qcodes" in overrides:
-        q, s, m = overrides[f"{name}.qcodes"], overrides[f"{name}.scale"], overrides[f"{name}.min"]
-    else:
-        q, s, m = quantize_rtn(wt, bits)
+    pre = gptq.get(name) if bits == 4 else None
+    q, s, m = pre if pre is not None else quantize_rtn(wt, bits)
     w.put(f"{name}.qweight", pack_frags(q, bits))
     w.put(f"{name}.scale", s)
     w.put(f"{name}.min", m)
@@ -276,7 +284,7 @@ def main():
     ap.add_argument("model_dir")
     ap.add_argument("out")
     ap.add_argument("--recipe", help="json {linear name or regex: bits}")
-    ap.add_argument("--qoverride", help="safetensors with precomputed codes/scales (AWQ/GPTQ hook)")
+    ap.add_argument("--gptq", help="dir with the GPTQ codes L{ii}.safetensors (used for 4-bit trunk linears)")
     ap.add_argument("--layers", type=int, default=None, help="debug: only convert this many blocks")
     args = ap.parse_args()
     torch.set_num_threads(os.cpu_count() or 8)
@@ -286,7 +294,7 @@ def main():
     if args.layers:
         cfg["depth"] = args.layers
     recipe = json.load(open(args.recipe)) if args.recipe else {}
-    overrides = load_overrides(args.qoverride)
+    gptq = Gptq(args.gptq)
     tensors, linears = plan_tensors(cfg, st, recipe)
     w = Writer(args.out, {"config": cfg, "linears": linears, "group": GROUP, "steps_sets": list(STEPS_SETS)}, tensors)
     L, d = cfg["depth"], cfg["d_model"]
@@ -294,7 +302,7 @@ def main():
     e = st.get("embed_table.weight")
     w.put("embed", (F.normalize(e, dim=-1) * cfg["embed_scale"]).half())
     del e
-    print("self_cond_proj relerr", convert_linear(w, st, "self_cond_proj", linears["self_cond_proj"], "self_cond_proj.weight", overrides), flush=True)
+    print("self_cond_proj relerr", convert_linear(w, st, "self_cond_proj", linears["self_cond_proj"], "self_cond_proj.weight", gptq), flush=True)
     w.put("self_cond_proj.bias", st.get("self_cond_proj.bias"))
 
     conds = time_conditions(st)
@@ -305,7 +313,7 @@ def main():
         errs = []
         for lin in ("attn.qkv", "attn.proj", "mlp.0", "mlp.2"):
             name = f"blocks.{i}.{lin}"
-            errs.append(convert_linear(w, st, name, linears[name], f"{name}.weight", overrides))
+            errs.append(convert_linear(w, st, name, linears[name], f"{name}.weight", gptq))
         for k, c in conds.items():
             rows = modulation_rows(st, i, c)
             assert rows.abs().max() < 6e4, "modulation exceeds fp16 range"
@@ -315,7 +323,7 @@ def main():
         w.put(f"mod.s{steps}", mods[f"s{steps}"])
         w.put(f"sched.s{steps}", torch.tensor(schedule(steps), dtype=torch.float64))
     w.put("mod.clean", mods["clean"])
-    print("head relerr", convert_linear(w, st, "output_head.proj", linears["output_head.proj"], "output_head.proj.weight", overrides), flush=True)
+    print("head relerr", convert_linear(w, st, "output_head.proj", linears["output_head.proj"], "output_head.proj.weight", gptq), flush=True)
     w.put("output_head.bias", st.get("output_head.proj.bias"))
     w.close()
     print("wrote", args.out, os.path.getsize(args.out) / 1e9, "GB")

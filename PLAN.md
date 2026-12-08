@@ -89,5 +89,5 @@ Linear `L` (bits 4|8 quantized, 16 = fp16 passthrough):
   bits 4: word w holds fragments 2w, 2w+1 with nibbles (low first) `b0f0 b2f0 b0f1 b2f1 b1f0 b3f0 b1f1 b3f1`.
 - `L.scale`, `L.min`: f16 [K/128, N]; weight = `q * scale + min` (asymmetric, q unsigned).
 - Default bits: trunk linears 4 (RTN), `output_head.proj` and `self_cond_proj` 8. Override with
-  `--recipe recipe.json` ({name or regex: 4|8|16}); precomputed AWQ/GPTQ codes via `--qoverride file.safetensors`
-  with `{L}.qcodes` (u8 [N,K]), `{L}.scale`, `{L}.min` (f16 [K/128, N]).
+  `--recipe recipe.json` ({name or regex: 4|8|16}); the GPTQ codes via `--gptq golden/quant/gptq`
+  (`(q - zero) * scale` is stored as `q * scale + min` with `min = -zero * scale` in fp16).

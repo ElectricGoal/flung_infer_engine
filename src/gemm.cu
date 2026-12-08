@@ -9,6 +9,9 @@ namespace {
 
 constexpr int BM = 128, BN = 128, BK = 64, THREADS = 256;
 constexpr int WARPS_N = 4;  // 2 x 4 warps, warp tile 64 x 32
+#ifndef FOLD_K
+#define FOLD_K 64
+#endif
 
 // (1024 + q) as fp16 -> q*s + m
 __device__ __forceinline__ uint32_t deq(uint32_t magic_q, half2 s, half2 m) {
@@ -97,6 +100,10 @@ __global__ void __launch_bounds__(THREADS, 1)
   };
 
   float acc[4][4][4] = {};  // [mf][nf][4]
+  // ACC16: partial dot products over FOLD_K inputs accumulate in fp16 (2x MMA rate on GeForce Ada),
+  // then fold into the fp32 accumulators.
+  constexpr int FOLD_TILES = FOLD_K / BK;
+  uint32_t hacc[4][4][2] = {};
 
 #pragma unroll
   for (int s = 0; s < STAGES - 1; s++) {
@@ -123,9 +130,6 @@ __global__ void __launch_bounds__(THREADS, 1)
         m2[nf] = __half2half2(ss[BN + col]);
       }
     }
-    // ACC16: the tile's 64-long partial dot products accumulate in fp16 (2x MMA rate on GeForce Ada),
-    // then fold into the fp32 accumulators once per tile.
-    uint32_t hacc[4][4][2] = {};
 #pragma unroll
     for (int u = 0; u < 2; u++) {  // two 32-k units per tile
       uint32_t wds[BITS];
@@ -150,13 +154,14 @@ __global__ void __launch_bounds__(THREADS, 1)
         }
       }
     }
-    if constexpr (ACC16) {
+    if (ACC16 && ((it + 1) % FOLD_TILES == 0 || it + 1 == nkt)) {
 #pragma unroll
       for (int mf = 0; mf < 4; mf++)
 #pragma unroll
         for (int nf = 0; nf < 4; nf++) {
           const float2 lo = __half22float2(u2h(hacc[mf][nf][0])), hi = __half22float2(u2h(hacc[mf][nf][1]));
           acc[mf][nf][0] += lo.x, acc[mf][nf][1] += lo.y, acc[mf][nf][2] += hi.x, acc[mf][nf][3] += hi.y;
+          hacc[mf][nf][0] = hacc[mf][nf][1] = 0u;
         }
     }
   }

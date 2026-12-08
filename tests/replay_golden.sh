@@ -17,6 +17,7 @@ n=$(python3 -c "import json;m=json.load(open('$o/meta.json'));print(m['n_prompt'
 FLUNG_DUMP=$o/h_lp.bin FLUNG_DUMP_AT=lastprefill $E --max-new 1 < $o/ids.txt > /dev/null 2>&1
 .venv/bin/python tests/compare_golden.py hidden golden/$run/hidden_clean_lastprefill.safetensors $o/h_lp.bin $n 2>&1 | grep -v Warn
 echo "== free replay with golden noise"
-$E --noise $o/noise.raw --step-dump $o/steps_free.bin < $o/ids.txt 2>/dev/null | python3 -c 'import json,sys; r=json.loads(sys.stdin.read()); print("engine nfe/block", r["nfe_per_block"], "blocks", r["blocks"], "n_tokens", r["n_tokens"])'
+$E --noise $o/noise.raw --step-dump $o/steps_free.bin < $o/ids.txt 2>$o/free.err | python3 -c 'import json,sys; r=json.loads(sys.stdin.read()); print("engine nfe/block", r["nfe_per_block"], "blocks", r["blocks"], "n_tokens", r["n_tokens"])'
+grep -h error $o/free.err || true
 python3 -c "import json;print('golden nfe/block', json.load(open('$o/meta.json'))['nfe_per_block'])"
 .venv/bin/python tests/compare_golden.py steps golden/$run $o/steps_free.bin 2>&1 | grep -v Warn | tail -3

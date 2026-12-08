@@ -20,7 +20,7 @@ Measured numbers: `RESULTS.md`.
 ```sh
 export PATH=~/Workspace/relay/toolchain/env/bin:$PATH        # nvcc 13.5, cmake, ninja
 cmake -S . -B build -G Ninja && ninja -C build
-.venv/bin/python tools/convert.py models/flung-8b out/flung8b.eng       # ~5-10 min, 4.6 GB
+.venv/bin/python tools/convert.py models/flung-8b out/flung8b.eng --gptq golden/quant/gptq  # ~5-10 min, 4.6 GB; omit --gptq for RTN
 .venv/bin/python tools/check_convert.py models/flung-8b out/flung8b.eng # lossless-part checks
 .venv/bin/python tools/flung "What is the capital of France?"            # steps 64, seed 1973
 .venv/bin/python tools/flung "..." --steps 32                            # faster, same quality per the lab
