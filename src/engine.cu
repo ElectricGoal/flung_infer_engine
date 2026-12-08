@@ -125,6 +125,7 @@ Engine::Engine(const std::string& path, int ctx, int steps, bool acc16, bool kv_
   u_ = dalloc<half>(BLK * FF);
   q_ = dalloc<half>(BLK * D);
   o_ = dalloc<half>(BLK * D);
+  if (const char* m = getenv("FLUNG_A8_MASK")) a8_mask_ = atoi(m);
   if (a8_) qa_ = dalloc<int8_t>(BLK * FF), sa_ = dalloc<float>(BLK), ag_ = dalloc<int>(BLK * (FF / GROUP));
   const size_t kv_bytes = static_cast<size_t>(L_) * NH * cap_ * HD * (kv_fp8_ ? 1 : 2);
   kc_ = dalloc<uint8_t>(kv_bytes);
@@ -207,23 +208,23 @@ void Engine::forward(bool head, FILE* dump) {
     uint8_t* vc = vc_ + l * lstride;
     ln_mod(h_, act_, params_, l, 0, st_);
     mark("ln_mod");
-    lin(act_, qkv_[l], SPLIT_QKV);
+    lin(act_, qkv_[l], SPLIT_QKV, 0);
     mark("gemm_qkv");
     qkv_post(c_, SPLIT_QKV, qn_[l], kn_[l], rope_, q_, kc, vc, cap_, kv_fp8_, params_, st_);
     mark("qknorm_rope");
     attention(q_, kc, vc, o_, cap_, kv_fp8_, params_, st_);
     mark("attention");
-    lin(o_, proj_[l], SPLIT_PROJ);
+    lin(o_, proj_[l], SPLIT_PROJ, 1);
     mark("gemm_proj");
     residual(h_, c_, SPLIT_PROJ, params_, l, 0, nullptr, st_);
     mark("residual");
     ln_mod(h_, act_, params_, l, 1, st_);
     mark("ln_mod");
-    lin(act_, mlp0_[l], SPLIT_MLP0);
+    lin(act_, mlp0_[l], SPLIT_MLP0, 2);
     mark("gemm_mlp0");
     swiglu(c_, SPLIT_MLP0, u_, st_);
     mark("swiglu");
-    lin(u_, mlp2_[l], SPLIT_MLP2);
+    lin(u_, mlp2_[l], SPLIT_MLP2, 3);
     mark("gemm_mlp2");
     residual(h_, c_, SPLIT_MLP2, params_, l, 1, nullptr, st_);
     mark("residual");
@@ -239,8 +240,8 @@ void Engine::forward(bool head, FILE* dump) {
 }
 
 // Trunk linear into c_: fp16-dequant GEMM, or W4A8 (per-token int8 activations) when a8_.
-void Engine::lin(const half* A, const QLinear& W, int splits) {
-  if (!a8_ || W.bits != 4) return gemm(A, W, c_, splits, st_);
+void Engine::lin(const half* A, const QLinear& W, int splits, int op) {
+  if (!a8_ || W.bits != 4 || !(a8_mask_ >> op & 1)) return gemm(A, W, c_, splits, st_);
   quant_act(A, W.K, qa_, sa_, ag_, st_);
   gemm_a8(qa_, sa_, ag_, W, c_, splits, st_);
 }

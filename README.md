@@ -25,9 +25,11 @@ cmake -S . -B build -G Ninja && ninja -C build
 .venv/bin/python tools/flung "What is the capital of France?"            # steps 64, seed 1973
 .venv/bin/python tools/flung "..." --steps 32                            # faster, same quality per the lab
 ```
-`tools/flung` prints the reply and a stats line (tok/s, forwards/block, ms/forward, peak VRAM).
+`--a8` runs trunk qkv/proj/mlp0 with int8 activations, ~25-30% faster per forward (see RESULTS.md).
+`--kv-fp8` halves KV memory, giving ~9.8k context in 7.3 GB instead of ~4.7k.
+`tools/flung` passes these flags through. It prints the reply and a stats line (tok/s, forwards/block, ms/forward, peak VRAM).
 Raw engine: `build/flung_engine out/flung8b.eng [--steps 64|32] [--seed N] [--max-new N] [--ctx N]
-[--acc32] [--kv-fp8] < ids.txt` (one prompt of token ids per line, JSON result per line).
+[--acc32] [--kv-fp8] [--a8] < ids.txt` (one prompt of token ids per line, JSON result per line).
 
 From the Mac repo: `./sync.sh 'ninja -C build'` rsyncs (excluding models/, golden/, eval/, env/, .venv/)
 and runs a command on the laptop.
@@ -39,6 +41,8 @@ FLUNG_DUMP=out/dump.bin build/flung_engine out/flung8b.eng --max-new 1 < ids.txt
 .venv/bin/python tests/parity_layers.py models/flung-8b out/flung8b.eng out/dump.bin "$(cat ids.txt)"
 tests/replay_golden.sh natalia_s64 [engine file] [engine args]  # vs golden/<run> (teacher-forced + free)
 FLUNG_PROFILE=1 build/flung_engine out/flung8b.eng < ids.txt   # per-op ms per forward
+tests/a8_gemm_check.sh                                         # W4A8 GEMM vs reference + speed
+tests/long_context.sh 150 [--a8|--kv-fp8]                      # needle in a ~3.8k-token prompt
 ```
 GPU jobs on the shared laptop run under `flock /tmp/flung-gpu.lock`.
 
