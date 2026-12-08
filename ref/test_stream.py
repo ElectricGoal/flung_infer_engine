@@ -38,6 +38,26 @@ def make_tiny(d: Path):
     return mf, gf, cf
 
 
+def check_replay(model, st, gf, d: Path, prompt, kw):
+    """Record a sampler run, replay it layer-major, compare per-step argmax / x0."""
+    from golden import Recorder, save_run
+    from replay import Hooks, Replay, compare, load_run
+
+    with Recorder(model, st, gf) as rec:
+        out = model.generate(prompt, end_id=10**9, **kw)
+    out.update(text="", max_new_tokens=kw["max_new_tokens"])
+    run_dir = d / "run"
+    save_run(rec, out, prompt.tolist(), [], kw["steps"], run_dir, 0.0)
+    runs = [load_run(run_dir)]
+    rp = Replay(model, model._official_mf, gf, d / "model.safetensors")
+    res = rp.run(runs, Hooks())
+    agree = sum((s["argmax"] == r["argmax"]).float().mean().item() for s, r in zip(runs[0].steps, res[0])) / len(res[0])
+    m = compare(runs, res, rp.run(runs, Hooks()))
+    assert agree > 0.98, f"replay argmax agreement with the sequential run too low: {agree}"
+    assert m["all"]["argmax_agree"] == 1.0, "replay is not deterministic"
+    print(f"replay vs sequential argmax agreement {agree:.4f} over {len(res[0])} steps")
+
+
 def main():
     d = Path(tempfile.mkdtemp(prefix="tiny_flung_"))
     try:
@@ -51,6 +71,7 @@ def main():
         assert a["ids"] == b["ids"], "streamed sampler output differs from the official model"
         assert st.mod_misses > 0
         print(f"streamed == official: {len(a['ids'])} ids, nfe/block {a['nfe_per_block']}, mod misses {st.mod_misses}")
+        check_replay(streamed, st, gf, d, prompt, kw)
     finally:
         shutil.rmtree(d)
 

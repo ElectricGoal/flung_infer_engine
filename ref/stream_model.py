@@ -149,7 +149,7 @@ class StreamState:
             self.mod_misses += 1
             self.mod_worker.lin.weight.data.copy_(self.streamer.get_mod(self.layer, which))
             out = torch.cat(self.mod_worker(c), dim=-1)  # official Modulation.forward on the runtime shape
-            row = out[:, :1]
+            row = out[:, :1].clone()  # clone: a view would pin the whole [B, L, 3D] output
             if not torch.equal(out, row.expand_as(out)):
                 raise AssertionError("modulation rows differ across tokens; cannot cache per row")
             self.mod_cache[key] = row
@@ -203,39 +203,42 @@ def load_streamed(model_dir: Path = DEFAULT_MODEL_DIR, device: str = "cuda", res
     with torch.device("meta"):
         model = mf.FlungModel(config)
     path = model_dir / "model.safetensors"
-    sd = {}
     with safe_open(str(path), framework="pt", device="cpu") as f:
-        for k in f.keys():
-            if not k.startswith("blocks."):
-                sd[k] = f.get_tensor(k).to(device)
+        keys = [k for k in f.keys() if not k.startswith("blocks.")]
+        # embed table first and alone: building normalize(E) peaks at ~4.4 GB before anything else is loaded
+        model.load_state_dict({"embed_table.weight": f.get_tensor("embed_table.weight")}, strict=False, assign=True)
+        _embed_table_to_cpu(model)
+        sd = {k: f.get_tensor(k).to(device) for k in keys if k != "embed_table.weight"}
     state = StreamState(model, mf, path, device, resident_blocks)
     model.blocks = nn.ModuleList([StreamedBlock(state, i) for i in range(config.depth)])
     missing, unexpected = model.load_state_dict(sd, strict=False, assign=True)
-    assert not unexpected and all(k.startswith("blocks.") for k in missing), (missing, unexpected)
+    assert not unexpected and all(k.startswith("blocks.") or k == "embed_table.weight" for k in missing), (missing, unexpected)
     model.eval()
-    _embed_table_to_cpu(model)
+    model._official_mf = mf
     from_dir = model.flung_generation_config.update_from_pretrained(str(model_dir))
     model.flung_generation_config = from_dir
     return model, state, (mf, gf, cf)
 
 
 def _embed_table_to_cpu(model):
-    """Frees 1.09 GB of VRAM, exactly: fill the official normalized-embedding cache on the GPU (same
-    call, same autocast as the sampler), then keep the raw table on CPU. `clean_state_from_ids` is a
-    gather + normalize, so gathering the rows on CPU and normalizing on the GPU is bit-identical."""
+    """Frees ~3.3 GB of VRAM, exactly.
+    - Raw embed table -> CPU: `clean_state_from_ids` is gather + normalize, so gathering the rows on
+      CPU and normalizing on the GPU is bit-identical.
+    - The official clean estimate keeps normalize(E) as an fp32 cache (2.2 GB) and autocast makes a
+      bf16 copy of it for the matmul on every call (1.1 GB transient). We build the fp32 cache with
+      the official call, keep only its bf16 cast N16, and run `probs.bf16() @ N16`: the same GEMM on
+      the same bf16 operands that autocast runs.
+    ref/test_stream.py checks the whole sampler bit-for-bit against the unmodified model."""
     import torch.nn.functional as F
 
-    w = model.embed_table.weight
+    w_cpu = model.embed_table.weight.data
+    model.embed_table.weight = nn.Parameter(w_cpu.to("cuda"), requires_grad=False)
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
-        model._normalized_embed_weight(torch.float32)
-    _, norm = model.__dict__["_normalized_embed_cache"]
-    w_cpu = w.data.cpu()
-    # GPU placeholder: `generate` takes its device from the first parameter (this one); the cache key
-    # below is built from it so the official `_normalized_embed_weight` keeps hitting the cache.
-    model.embed_table.weight = nn.Parameter(w.data[:1].clone(), requires_grad=False)
-    del w
-    wc = model.embed_table.weight
-    model.__dict__["_normalized_embed_cache"] = ((torch.float32, wc.device, wc.data_ptr(), wc._version), norm)
+        n16 = model._normalized_embed_weight(torch.float32).to(torch.bfloat16)
+    model.__dict__.pop("_normalized_embed_cache")
+    # GPU placeholder: `generate` takes its device from the first parameter (this one).
+    model.embed_table.weight = nn.Parameter(model.embed_table.weight.data[:1].clone(), requires_grad=False)
+    torch.cuda.empty_cache()
     scale = model.embed_scale
 
     def clean_state_from_ids(token_ids):
@@ -243,7 +246,14 @@ def _embed_table_to_cpu(model):
         x = F.normalize(rows, dim=-1)
         return x if scale == 1.0 else x * scale
 
+    def expected_state_from_logits(logits, temperature: float = 1.0):
+        probs = F.softmax(logits / temperature, dim=-1)
+        x = probs.to(torch.bfloat16) @ n16
+        return x if scale == 1.0 else x * scale
+
     model.clean_state_from_ids = clean_state_from_ids
+    model.expected_state_from_logits = expected_state_from_logits
+    model.normalized_embed_bf16 = n16
 
 
 def load_tokenizer(model_dir: Path = DEFAULT_MODEL_DIR):

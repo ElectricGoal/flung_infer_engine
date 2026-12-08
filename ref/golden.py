@@ -79,6 +79,9 @@ class Recorder:
                                 decode_caches=decode_caches, t_ref=t_ref, **kw)
         torch.cuda.synchronize()
         self.fwd_times.append(time.perf_counter() - t0)
+        if len(self.fwd_times) % 5 == 1:
+            print(f"  fwd {len(self.fwd_times)} block {self.block_idx} step {self.step_in_block} "
+                  f"alloc {torch.cuda.memory_allocated() / 2**30:.2f} GiB", flush=True)
         if want_layers and self.rec:
             self.state.on_block = None
             for h in hk:
@@ -136,7 +139,8 @@ def save_run(rec: Recorder, out: dict, prompt_ids: list[int], messages, steps: i
         "reply_ids": out["reply_ids"], "text": out["text"],
         "hidden_clean_positions": getattr(rec, "hidden_clean_meta", {}).get("positions"),
         "timing": {"wall_s": wall, "forwards": len(rec.fwd_times),
-                   "s_per_forward_median": sorted(rec.fwd_times)[len(rec.fwd_times) // 2]},
+                   "s_per_forward_median": sorted(rec.fwd_times)[len(rec.fwd_times) // 2],
+                   "peak_vram_gib": torch.cuda.max_memory_allocated() / 2**30},
     }
     (d / "manifest.json").write_text(json.dumps(manifest, indent=1))
     return manifest
@@ -169,7 +173,7 @@ def main():
                 wall = time.perf_counter() - t0
             m = save_run(rec, out, prompt_ids, messages, steps, d, wall)
             print(f"{d}: blocks={len(m['blocks'])} nfe/block={m['nfe_per_block']:.2f} fwd={m['timing']['forwards']} "
-                  f"s/fwd={m['timing']['s_per_forward_median']:.2f} wall={wall:.0f}s\n{out['text']!r}", flush=True)
+                  f"s/fwd={m['timing']['s_per_forward_median']:.2f} peak={m['timing']['peak_vram_gib']:.2f}GiB wall={wall:.0f}s\n{out['text']!r}", flush=True)
 
 
 if __name__ == "__main__":
