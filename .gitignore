@@ -1,0 +1,4 @@
+models/
+build/
+*.bin
+*.safetensors
