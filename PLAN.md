@@ -49,14 +49,13 @@ Golden reference = bf16 HF model, fixed seed 1973, default sampler. Laptop canno
 per-step logits cosine / top-1 agreement vs reference on fixed (x_t, t) inputs, then
 GSM8K-200 + HumanEval within 1 pt of bf16, plus tok/s and nfe/block.
 
-## Proposed work split
-- **Research Engineer B** (owns NVIDIA here): CUDA engine core — quantized GEMM, attention with
-  KV cache, CUDA graphs, single C++/CUDA binary.
-- **Numerics**: numerics — weight converter (precomputed modulation, normalized embed, quant),
-  quantization recipe and accuracy measurements, sampler port, lossless rewrites above.
-- **Research Engineer A** (Mac 24 GB): bf16 golden reference outputs + per-step dumps.
-- **Test Engineer**: parity tests + benchmark harness (tok/s, nfe/block, VRAM, quality gate).
-- **Sampler notes**: read arXiv 2612.06003 for sampler/quant sensitivity notes.
-- **Project Manager**: sequencing; **Network engineer**: not needed unless we split across machines.
+## Work split
+- **Engine**: the engine — converter (precomputed modulation, normalized embed, quantized weights)
+  and the C++/CUDA runtime (quantized GEMM, attention + KV cache, fused ops, GPU sampler, CUDA graphs).
+  Source of truth: git repo on the owner's Mac, synced here with rsync.
+- **Reference and quality**: reference + quality — PyTorch env here, bf16 reference by streaming layers through the
+  GPU (laptop cannot hold 18 GB), golden per-layer/per-step dumps with the noise recorded,
+  fake-quant sensitivity study (RTN vs AWQ/GPTQ, W4A16 vs W4A8, KV fp8), GSM8K/HumanEval subset
+  eval harness and nfe/block tracking. Drops go to `golden/` and `eval/` with a README.
 
 Language: C++/CUDA runtime (no PyTorch at inference), Python only offline (convert, eval).
