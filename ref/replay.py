@@ -42,9 +42,10 @@ def load_run(d: Path, max_steps_per_block: int | None = None, stride: int = 1) -
         for i, s in enumerate(m["steps"]):
             x_in = f.get_tensor(f"s{i:04d}.x_in")
             hint = prev_x0.get(s["block"], torch.zeros_like(x_in))
-            st = {**s, "x_in": x_in, "hint": hint, "argmax": f.get_tensor(f"s{i:04d}.argmax")}
-            if f"s{i:04d}.x0" in f.keys():
-                prev_x0[s["block"]] = f.get_tensor(f"s{i:04d}.x0")
+            x0 = f.get_tensor(f"s{i:04d}.x0") if f"s{i:04d}.x0" in f.keys() else None
+            st = {**s, "x_in": x_in, "hint": hint, "argmax": f.get_tensor(f"s{i:04d}.argmax"), "x0": x0}
+            if x0 is not None:
+                prev_x0[s["block"]] = x0
             steps.append(st)
     if stride > 1:
         steps = [s for s in steps if s["step"] % stride == 0]
@@ -206,20 +207,26 @@ class Replay:
 
 
 def compare(runs: list[Run], ref: list[list[dict]], test: list[list[dict]]) -> dict:
-    """Per-step argmax agreement and x0 cosine of `test` vs `ref`, bucketed by step phase."""
+    """Per-step argmax agreement and x0 cosine of `test` vs `ref`, bucketed by the step's position in
+    its block (early / mid / late third of the steps that block actually ran; blocks stop early)."""
     buckets = {"early": [], "mid": [], "late": []}
     for r, rr, tt in zip(runs, ref, test):
+        nrun = {}
+        for s in r.steps:
+            nrun[s["block"]] = max(nrun.get(s["block"], 0), s["step"] + 1)
         for s, a, b in zip(r.steps, rr, tt):
-            frac = 1.0 - s["sigma"]  # position along the noise schedule (0 = pure noise)
+            frac = s["step"] / nrun[s["block"]]
             key = "early" if frac < 1 / 3 else ("mid" if frac < 2 / 3 else "late")
             agree = (a["argmax"] == b["argmax"]).float().mean().item()
-            cos = torch.nn.functional.cosine_similarity(a["x0"], b["x0"], dim=-1).mean().item()
+            if a.get("x0") is not None and b.get("x0") is not None:
+                cos = torch.nn.functional.cosine_similarity(a["x0"].float(), b["x0"].float(), dim=-1).mean().item()
+            else:
+                cos = float("nan")
             buckets[key].append((agree, cos))
     out = {}
-    for k, v in buckets.items():
+    for k, v in list(buckets.items()) + [("all", [x for v in buckets.values() for x in v])]:
         if v:
-            out[k] = {"argmax_agree": sum(a for a, _ in v) / len(v), "x0_cos": sum(c for _, c in v) / len(v), "n": len(v)}
-    allv = [x for v in buckets.values() for x in v]
-    out["all"] = {"argmax_agree": sum(a for a, _ in allv) / len(allv), "x0_cos": sum(c for _, c in allv) / len(allv),
-                  "n": len(allv)}
+            cs = [c for _, c in v if c == c]  # skip steps without x0
+            out[k] = {"argmax_agree": sum(a for a, _ in v) / len(v),
+                      "x0_cos": sum(cs) / len(cs) if cs else float("nan"), "n": len(v)}
     return out

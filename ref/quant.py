@@ -39,6 +39,19 @@ def rtn(w: torch.Tensor, group: int = GROUP) -> torch.Tensor:
     return int4_dequant(int4_quant(w, s, z, group), s, z, group)
 
 
+def rtn_minmax(w: torch.Tensor, bits: int, group: int = GROUP) -> torch.Tensor:
+    """the converter scheme (tools/convert.py quantize_rtn): asym g128, w ~ q*s + m with
+    s = (hi-lo)/qmax, m = lo, both fp16, no integer zero. Used for the W8 matrices of a mixed recipe."""
+    n, k = w.shape
+    g = w.float().view(n, k // group, group)
+    lo, hi = g.amin(-1), g.amax(-1)
+    qmax = (1 << bits) - 1
+    s = ((hi - lo) / qmax).clamp(min=1e-8).half().float()
+    m = lo.half().float()
+    q = torch.round((g - m[..., None]) / s[..., None]).clamp(0, qmax)
+    return (q * s[..., None] + m[..., None]).view(n, k)
+
+
 def int8_per_channel(w: torch.Tensor) -> torch.Tensor:
     """W8 symmetric per output row (used for the output head)."""
     w = w.float()
@@ -78,12 +91,27 @@ def gptq(w: torch.Tensor, H: torch.Tensor, group: int = GROUP, damp: float = 0.0
     dead = torch.diag(H) == 0
     H[dead, dead] = 1
     W[:, dead] = 0
-    H += damp * torch.mean(torch.diag(H)) * torch.eye(H.shape[0], device=H.device)
-    Hinv = torch.linalg.cholesky(torch.cholesky_inverse(torch.linalg.cholesky(H)), upper=True)
+    if not torch.isfinite(H).all():
+        raise ValueError(f"non-finite Hessian: {(~torch.isfinite(H)).sum().item()} entries")
+    H64 = H.double()
+    eye = torch.eye(H.shape[0], device=H.device, dtype=torch.float64)
+    for d in (damp, damp * 10, damp * 100):  # escalate damping if H is numerically indefinite
+        try:
+            Lc = torch.linalg.cholesky(H64 + d * torch.mean(torch.diag(H64)) * eye)
+            Lc = torch.cholesky_inverse(Lc)
+            Hinv = torch.linalg.cholesky(Lc, upper=True).float()
+            del Lc
+            break
+        except torch.linalg.LinAlgError:
+            if d == damp * 100:
+                dg = torch.diag(H64)
+                raise ValueError(f"H not PD: diag min {dg.min().item():.3g} max {dg.max().item():.3g} "
+                                 f"mean {dg.mean().item():.3g}")
     ncols = W.shape[1]
     Q = torch.zeros_like(W, dtype=torch.uint8)
     scales = torch.zeros(W.shape[0], ncols // group, device=W.device)
     zeros = torch.zeros_like(scales)
+    del H64, eye, H
     for i1 in range(0, ncols, block):
         i2 = min(i1 + block, ncols)
         W1, Err1, Hinv1 = W[:, i1:i2].clone(), torch.zeros_like(W[:, i1:i2]), Hinv[i1:i2, i1:i2]

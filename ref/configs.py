@@ -58,6 +58,8 @@ def make_hooks(spec: dict, art: Artifacts | None = None) -> Hooks:
     head: None | 'w8' | 'w4';  kv: None | 'fp8'
     """
     w_mode, a8 = spec.get("w"), spec.get("a8")
+    w8 = {(int(l), n) for l, n in spec.get("w8", [])}  # (layer, name) pairs kept at W8 (converter RTN g128)
+    w8_layers, w8_names = set(spec.get("w8_layers", [])), set(spec.get("w8_names", []))
     layers, linears = spec.get("layers"), spec.get("linears")
     smooth_cache: dict = {}
 
@@ -75,6 +77,8 @@ def make_hooks(spec: dict, art: Artifacts | None = None) -> Hooks:
         return (layers is None or layer in layers) and (linears is None or name in linears)
 
     def weight(layer, name, w):
+        if (layer, name) in w8 or layer in w8_layers or name in w8_names:
+            return Q.rtn_minmax(w, 8).to(w.dtype)
         s = pre_scale(layer, name, w)
         if not applies(layer, name) or w_mode is None:
             return w if s is None else w  # smoothing alone is exact for an unquantized weight

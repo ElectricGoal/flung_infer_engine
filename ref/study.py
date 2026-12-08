@@ -30,6 +30,7 @@ def calibrate(rp: Replay, runs, qdir: Path):
     buf = {}
     stats, awq, awq_loss = {}, {}, {}
 
+    @torch.autocast("cuda", enabled=False)  # fp32 Gram matrix: bf16 autocast breaks positive-definiteness
     def observe(layer, name, x):
         x = x.reshape(-1, x.shape[-1]).float()
         b = buf.setdefault(name, {"xmax": torch.zeros(x.shape[1], device=x.device),
@@ -39,6 +40,7 @@ def calibrate(rp: Replay, runs, qdir: Path):
         b["n"] += x.shape[0]
         b["xs"].append(x[torch.randperm(x.shape[0], device=x.device)[: max(1, N_AWQ_TOKENS // 32)]].bfloat16())
 
+    @torch.autocast("cuda", enabled=False)
     def post_layer(layer, replay):
         t0 = time.perf_counter()
         out = {}
@@ -65,6 +67,7 @@ def act_stats(rp: Replay, runs, qdir: Path):
     """Activation outlier profile of every trunk linear input on the golden states (bf16 stream)."""
     acc = {}
 
+    @torch.autocast("cuda", enabled=False)
     def observe(layer, name, x):
         x = x.reshape(-1, x.shape[-1]).float()
         ch = x.abs().amax(0)
@@ -132,30 +135,81 @@ def main():
     if a.cmd == "calib":
         runs = [load_run(d, stride=3) for d in sorted((g / "calib").iterdir()) if (d / "manifest.json").exists()]
         print(f"calibration: {len(runs)} runs, {sum(len(r.steps) for r in runs)} denoise states")
+        # calibration needs no logits: park the head, normalize(E) and the streaming worker on CPU
+        for t in [model.output_head.proj.weight, model.normalized_embed_bf16, *st.worker.parameters()]:
+            t.data = t.data.cpu()
+        torch.cuda.empty_cache()
         calibrate(rp, runs, qdir)
         return
     runs = [load_run(g / n) for n in a.runs.split(",")]
-    ref = rp.run(runs, Hooks())
-    sanity = {r.name: sum((s["argmax"] == x["argmax"]).float().mean().item() for s, x in zip(r.steps, rr)) / len(r.steps)
-              for r, rr in zip(runs, ref)}
-    print("bf16 replay vs sequential golden argmax agreement:", sanity, flush=True)
     art = Artifacts(qdir)
     out = qdir / ("study.jsonl" if a.cmd == "sweep" else "layers.jsonl")
-    with out.open("a") as f:
-        f.write(json.dumps({"config": "_replay_sanity", "runs": a.runs, "bf16_replay_vs_golden": sanity}) + "\n")
+    ref = bf16_reference(rp, runs, qdir, a.runs, out)
+    if a.configs == "proxy":
+        matrix_error_proxy(rp, runs, qdir, art)
+        return
     if a.cmd == "sweep":
-        act_stats(rp, runs, qdir)
         todo = SWEEP if not a.configs else [c for c in SWEEP if c[0] in a.configs.split(",")]
-        if a.extra:
-            todo = todo + list(json.loads(a.extra).items())
-        for name, spec in todo:
-            evaluate(rp, runs, ref, name, spec, art, out)
+        if a.configs and "act_stats" in a.configs.split(","):
+            act_stats(rp, runs, qdir)
     else:
-        for lin in LIN:
-            evaluate(rp, runs, ref, f"rtn_only_{lin}", {"w": "rtn", "linears": {lin}}, art, out)
-        for layer in range(model.config.depth):
-            evaluate(rp, runs, ref, f"rtn_only_L{layer:02d}", {"w": "rtn", "layers": {layer}}, art, out)
+        todo = LAYER_CONFIGS if not a.configs else [c for c in LAYER_CONFIGS if c[0] in a.configs.split(",")]
+    if a.extra:
+        todo = todo + list(json.loads(a.extra).items())
+    for name, spec in todo:
+        evaluate(rp, runs, ref, name, spec, art, out)
 
+
+# Mixed-precision study: all-GPTQ W4 base, one matrix type / one block raised to W8.
+LAYER_CONFIGS = [("gptq_base", {"w": "gptq"})] + [
+    (f"gptq_w8_{lin}", {"w": "gptq", "w8_names": [lin]}) for lin in LIN] + [
+    (f"gptq_w8_L{layer:02d}", {"w": "gptq", "w8_layers": [layer]}) for layer in range(34)]
+
+
+def matrix_error_proxy(rp: Replay, runs, qdir: Path, art):
+    """Per (layer, matrix): output error of the GPTQ weight on the actual (all-W4 stream) inputs:
+    sum ||(Wq - W) x||^2 and its ratio to sum ||W x||^2. One replay."""
+    acc = {}
+    orig = {}
+
+    @torch.autocast("cuda", enabled=False)
+    def observe(layer, name, x):
+        x = x.reshape(-1, x.shape[-1]).float()
+        x = x[torch.randperm(x.shape[0], device=x.device)[:1024]]
+        if (layer, name) not in orig:
+            orig.clear()
+            for n in LIN:
+                orig[(layer, n)] = rp.f.get_tensor(f"blocks.{layer}.{n}").to(x.device).float()
+        w = orig[(layer, name)]
+        wq = rp.worker.get_parameter(name).data.float()
+        ref = x @ w.T
+        err = x @ (wq - w).T
+        a = acc.setdefault((layer, name), [0.0, 0.0])
+        a[0] += err.pow(2).sum().item()
+        a[1] += ref.pow(2).sum().item()
+
+    hooks = make_hooks({"w": "gptq"}, art)
+    hooks.observe = observe
+    rp.run(runs, hooks, outputs=False)
+    rows = [{"layer": l, "linear": n, "err_energy": e, "rel_err": e / r} for (l, n), (e, r) in sorted(acc.items())]
+    (qdir / "matrix_error_proxy.json").write_text(json.dumps(rows, indent=1))
+
+
+def bf16_reference(rp, runs, qdir: Path, key: str, out: Path):
+    """bf16 layer-major replay of `runs`, cached on disk (argmax + x0 per step) so that each
+    config can run as its own short process (the GPU lock is held per config)."""
+    path = qdir / f"ref_{key.replace(',', '+')}.pt"
+    if path.exists():
+        return torch.load(path)
+    ref = rp.run(runs, Hooks())
+    ref = [[{"argmax": d["argmax"], "x0": d["x0"].half()} for d in rr] for rr in ref]
+    floor = compare(runs, [r.steps for r in runs], ref)  # sequential golden vs layer-major bf16 replay
+    print("bf16 floor (sequential golden vs layer-major bf16 replay):", json.dumps(floor), flush=True)
+    for o in (qdir / "study.jsonl", qdir / "layers.jsonl"):
+        with o.open("a") as f:
+            f.write(json.dumps({"config": "bf16_floor", "runs": key, "metrics": floor}) + "\n")
+    torch.save(ref, path)
+    return ref
 
 if __name__ == "__main__":
     main()
