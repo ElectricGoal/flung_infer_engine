@@ -49,11 +49,15 @@ __global__ void __launch_bounds__(WARPS * 32)
       }
     }
   };
-  auto widen = [&](int buf) {  // raw e4m3 -> fp16 swizzled tiles (8 elements per 16 B chunk)
+  // fp8 row exponents follow the [NH][cap][64] codes (kv_layer_bytes)
+  const int8_t* kexp = reinterpret_cast<const int8_t*>(Kc + static_cast<size_t>(NH) * cap * HD) + static_cast<size_t>(h) * cap;
+  const int8_t* vexp = reinterpret_cast<const int8_t*>(Vc + static_cast<size_t>(NH) * cap * HD) + static_cast<size_t>(h) * cap;
+  auto widen = [&](int buf, int t0) {  // raw e4m3 * 2^e -> fp16 swizzled tiles (8 elements per 16 B chunk)
     for (int i = tid; i < KT * 8; i += WARPS * 32) {
       const int r = i >> 3, c = i & 7;
 #pragma unroll
       for (int m = 0; m < 2; m++) {
+        const half2 sc2 = __float2half2_rn(ldexpf(1.f, (m ? vexp : kexp)[t0 + r]));
         const uint2 src = *reinterpret_cast<const uint2*>(raw[buf][m] + r * HD + c * 8);
         const uint32_t w[2] = {src.x, src.y};
         uint4 dst;
@@ -61,7 +65,7 @@ __global__ void __launch_bounds__(WARPS * 32)
 #pragma unroll
         for (int j = 0; j < 4; j++) {
           const __half2_raw h2 = __nv_cvt_fp8x2_to_halfraw2(static_cast<__nv_fp8x2_storage_t>(w[j >> 1] >> (16 * (j & 1))), __NV_E4M3);
-          d[j] = static_cast<uint32_t>(h2.x) | (static_cast<uint32_t>(h2.y) << 16);
+          d[j] = h2u(__hmul2(u2h(static_cast<uint32_t>(h2.x) | (static_cast<uint32_t>(h2.y) << 16)), sc2));
         }
         *reinterpret_cast<uint4*>((m ? sv[0] : sk[0]) + swz(r, c)) = dst;
       }
@@ -83,7 +87,7 @@ __global__ void __launch_bounds__(WARPS * 32)
     cp_wait<1>();
     __syncthreads();
     if constexpr (FP8) {
-      widen(t & 1);
+      widen(t & 1, t * KT);
       __syncthreads();
     }
     if (t == 0) {

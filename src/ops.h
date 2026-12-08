@@ -11,7 +11,7 @@ void residual(float* h, const float* C, int splits, const FwdParams* p, int laye
               cudaStream_t st);
 void swiglu(const float* C, int splits, half* u, cudaStream_t st);
 void qkv_post(const float* C, int splits, const float* qn, const float* kn, const float2* rope, half* Q, void* Kc,
-              void* Vc, int cap, bool fp8, const FwdParams* p, cudaStream_t st);
+              void* Vc, int cap, int fp8, const FwdParams* p, cudaStream_t st);  // fp8: 0 off, 1 scaled, 2 unscaled
 void clean_embed(const int* ids, const half* E, half* xin, const FwdParams* p, cudaStream_t st);
 // sampler.cu
 void noise(float* z, unsigned long long seed, unsigned draw, cudaStream_t st);

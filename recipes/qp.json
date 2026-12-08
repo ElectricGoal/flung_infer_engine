@@ -1,0 +1,3 @@
+{
+ "blocks\\.\\d+\\.attn\\.(qkv|proj)": 8
+}

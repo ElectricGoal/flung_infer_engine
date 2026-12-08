@@ -61,7 +61,7 @@ class Engine {
   // activations / state
   half *xin_, *act_, *u_, *q_, *o_;
   uint8_t *kc_, *vc_;  // [L][NH][cap][64] fp16 or e4m3
-  bool kv_fp8_ = false, a8_ = false;
+  bool kv_fp8_ = false, a8_ = false, kv_unscaled_ = false;
   int8_t* qa_ = nullptr;  // W4A8 scratch: int8 activations, row scales, group sums
   float* sa_ = nullptr;
   int* ag_ = nullptr;

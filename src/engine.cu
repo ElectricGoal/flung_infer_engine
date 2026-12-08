@@ -126,8 +126,9 @@ Engine::Engine(const std::string& path, int ctx, int steps, bool acc16, bool kv_
   q_ = dalloc<half>(BLK * D);
   o_ = dalloc<half>(BLK * D);
   if (const char* m = getenv("FLUNG_A8_MASK")) a8_mask_ = atoi(m);
+  kv_unscaled_ = getenv("FLUNG_KV_UNSCALED") != nullptr;  // A/B against the per-row fp8 KV scales
   if (a8_) qa_ = dalloc<int8_t>(BLK * FF), sa_ = dalloc<float>(BLK), ag_ = dalloc<int>(BLK * (FF / GROUP));
-  const size_t kv_bytes = static_cast<size_t>(L_) * NH * cap_ * HD * (kv_fp8_ ? 1 : 2);
+  const size_t kv_bytes = L_ * kv_layer_bytes(cap_, kv_fp8_);
   kc_ = dalloc<uint8_t>(kv_bytes);
   vc_ = dalloc<uint8_t>(kv_bytes);
   h_ = dalloc<float>(BLK * D);
@@ -190,7 +191,7 @@ void Engine::forward(bool head, FILE* dump) {
     CK(cudaStreamSynchronize(st_));
     fwrite(host.data(), sizeof(float), count, dump);
   };
-  const size_t lstride = static_cast<size_t>(NH) * cap_ * HD * (kv_fp8_ ? 1 : 2);  // bytes
+  const size_t lstride = kv_layer_bytes(cap_, kv_fp8_);  // bytes
   auto mark = [&](const char* name) {  // FLUNG_PROFILE: events between ops (never inside a captured graph)
     if (!prof_) return;
     cudaEvent_t e;
@@ -210,7 +211,7 @@ void Engine::forward(bool head, FILE* dump) {
     mark("ln_mod");
     lin(act_, qkv_[l], SPLIT_QKV, 0);
     mark("gemm_qkv");
-    qkv_post(c_, SPLIT_QKV, qn_[l], kn_[l], rope_, q_, kc, vc, cap_, kv_fp8_, params_, st_);
+    qkv_post(c_, SPLIT_QKV, qn_[l], kn_[l], rope_, q_, kc, vc, cap_, kv_fp8_ ? (kv_unscaled_ ? 2 : 1) : 0, params_, st_);
     mark("qknorm_rope");
     attention(q_, kc, vc, o_, cap_, kv_fp8_, params_, st_);
     mark("attention");

@@ -41,6 +41,12 @@ struct FwdParams {
   const half* mod;  // [L, 6, D] modulation rows for this step
 };
 
+// KV cache per layer: [NH][cap][64] fp16, or e4m3 followed by int8 exponents [NH][cap]: one power-of-two scale per
+// (head, token) row of K and of V, chosen so the row's absmax lands in (224, 448].
+inline size_t kv_layer_bytes(int cap, bool fp8) {
+  return static_cast<size_t>(NH) * cap * (fp8 ? HD + 1 : 2 * HD);
+}
+
 // gemm.cu: C[split][128][N] (fp32) = A[128][K] (fp16) * W^T, K range split in `splits` parts.
 void gemm(const half* A, const QLinear& W, float* C, int splits, cudaStream_t st);
 // gemm_a8.cu (W4A8): quant_act makes per-row int8 A (s8-fragment k order), row scales sa and per-group sums ag
