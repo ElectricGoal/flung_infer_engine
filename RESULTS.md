@@ -117,6 +117,55 @@ any numeric change (one seed here). Judge tok/s over many prompts and seeds, not
   - `--a8`: prefill 1125 ms, peak 7230 MB.
   - `--kv-fp8`: prefill 1851 ms, peak 6041 MB.
 
+## Mixed-precision engine (`out/flung8b_mix05.eng`)
+
+### Recipe
+- Generator: the `ref/make_recipe.py` (sha256 70c54ca8...05d4d8), run on CPU with `--quant out/recipes --budgets 0.5,1.0`.
+- Inputs, symlinked into `out/recipes/` so that `golden/quant/` is not written:
+  - `golden/quant/layers.jsonl` (sha256 92cded62...b6ce)
+  - `golden/quant/matrix_error_proxy.json` (sha256 79d5c4d4...a692)
+- `layers.jsonl` holds block results only for blocks 0-8, and only blocks 3, 4, 6 and 8 have positive gain.
+- So the 0.5 GB and 1 GB budgets give the same recipe: all four trunk linears of blocks 3, 4, 6 and 8 in W8 (16 matrices, +295 MB).
+- `out/flung8b_mix10.eng` is a symlink to mix05.
+
+### Build
+`tools/convert.py ... --gptq golden/quant/gptq --recipe out/recipes/mixed_recipe_0.5gb.json`, CPU only.
+- File size 4.92 GB.
+- W8 blocks: relerr 0.006, against ~0.15 for the W4 blocks.
+- Converter peak RSS 6.96 GB, with plain reads, sampled every 5 s.
+
+### VRAM after load
+Device-wide, with no other GPU process running.
+
+| KV | ctx | VRAM |
+|---|---|---|
+| fp16 | 4096 | 7276 MB |
+| fp16 | 4352 | 7402 MB |
+| fp8 | 8192 | 7213 MB |
+| fp8 | 8704 | 7339 MB |
+
+- Peak during generation is ~11 MB above load: 7287 MB at ctx 4096 fp16.
+- Largest context under 7.3 GB: 4096 with fp16 KV (13 MB to spare) and ~8.4k with fp8 KV.
+
+### Parity
+Teacher-forced argmax agreement on natalia:
+
+| engine | s64 | s32 |
+|---|---|---|
+| GPTQ | 98.6% | 97.6% |
+| mix05 | 98.62% | 97.54% |
+| mix05 + `--kv-fp8` | 98.65% | 97.54% |
+
+- mix05 free replay at s64 takes 39 forwards per block, the same as GPTQ (golden: 44).
+- The mix shows no measurable parity gain on this prompt.
+- Unscaled fp8 KV costs nothing measurable here.
+
+### Speed
+Graphed ms/forward, seed 1973, prompts gsm8k0 / humaneval0 / chat0 / natalia:
+- s64: 62.2 / 64.5 / 63.9 / 68.6.
+- s32: 54.2 / 56.5 / 56.0 / 58.3.
+- This is roughly the GPTQ default (54-65 ms); the W8 GEMMs are slower per byte than W4.
+
 ## Known gaps
 - W4 quality: free-run trajectories diverge from bf16 earlier than the W8 control does.
 - FP8 KV is unscaled e4m3.
