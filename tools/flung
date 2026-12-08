@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""flung "prompt" [--system S] [--steps 64|32] [--seed N] [--max-new N] [--ctx N] [--raw]
+
+Renders the prompt with the Qwen3 chat template (empty think block removed, as render() in
+generation_flung.py), runs build/flung_engine and prints the reply plus stats.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+from jinja2.sandbox import ImmutableSandboxedEnvironment
+from tokenizers import Tokenizer
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODEL = os.path.join(ROOT, "models", "flung-8b")
+EMPTY_THINK = "<think>\n\n</think>\n\n"
+
+
+def render(messages: list[dict[str, str]]) -> str:
+    """apply_chat_template(..., tokenize=False, add_generation_prompt=True) as transformers renders it."""
+    with open(os.path.join(MODEL, "tokenizer_config.json")) as f:
+        tpl = json.load(f)["chat_template"]
+    env = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True)
+    text = env.from_string(tpl).render(messages=messages, add_generation_prompt=True)
+    return text.replace(EMPTY_THINK, "")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("prompt")
+    ap.add_argument("--system")
+    ap.add_argument("--engine", default=os.path.join(ROOT, "out", "flung8b.eng"))
+    ap.add_argument("--bin", default=os.path.join(ROOT, "build", "flung_engine"))
+    ap.add_argument("--steps", type=int, default=64)
+    ap.add_argument("--seed", type=int, default=1973)
+    ap.add_argument("--max-new", type=int, default=2048)
+    ap.add_argument("--ctx", type=int, default=4096)
+    ap.add_argument("--raw", action="store_true", help="print the engine JSON line too")
+    args = ap.parse_args()
+
+    tok = Tokenizer.from_file(os.path.join(MODEL, "tokenizer.json"))
+    msgs = ([{"role": "system", "content": args.system}] if args.system else []) + [{"role": "user", "content": args.prompt}]
+    ids = tok.encode(render(msgs), add_special_tokens=False).ids
+    end_id = tok.token_to_id("<|im_end|>")
+    cmd = [args.bin, args.engine, "--steps", str(args.steps), "--seed", str(args.seed), "--max-new", str(args.max_new),
+           "--ctx", str(args.ctx), "--end-id", str(end_id)]
+    p = subprocess.run(cmd, input=" ".join(map(str, ids)) + "\n", capture_output=True, text=True)
+    if p.returncode != 0:
+        sys.stderr.write(p.stderr)
+        return p.returncode
+    r = json.loads(p.stdout.strip().splitlines()[-1])
+    ids_out = r["ids"]
+    reply = ids_out[: ids_out.index(end_id)] if end_id in ids_out else ids_out
+    print(tok.decode(reply, skip_special_tokens=True).strip())
+    print(f"\n[{r['n_tokens']} tok | {r['tok_s']:.1f} tok/s | {r['nfe_per_block']:.1f} fwd/block | "
+          f"{r['ms_per_forward']:.1f} ms/fwd | prefill {r['prompt_tokens']} tok {r['prefill_ms']:.0f} ms | "
+          f"peak VRAM {r['peak_vram_mb']:.0f} MB | steps {r['steps']} seed {r['seed']}]", file=sys.stderr)
+    if args.raw:
+        print(p.stdout.strip(), file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

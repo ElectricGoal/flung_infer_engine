@@ -59,3 +59,35 @@ GSM8K-200 + HumanEval within 1 pt of bf16, plus tok/s and nfe/block.
   eval harness and nfe/block tracking. Drops go to `golden/` and `eval/` with a README.
 
 Language: C++/CUDA runtime (no PyTorch at inference), Python only offline (convert, eval).
+
+## Engine weight format (v1, written by `tools/convert.py`, read by `src/engine.cu`)
+File: `b"FLUNGENG"`, u32 version=1, u32 header_len, header JSON (utf-8), zero pad to 4096; then tensor
+data, each at `data_start + offset`, offsets 256-aligned, `data_start = ceil((16 + header_len)/4096)*4096`.
+Header: `config` (d_model, depth, n_heads, vocab_size, embed_scale, rope_theta, time_embed_dim),
+`linears` {name: {bits, N, K, group=128}}, `tensors` {name: {dtype u8|f16|f32|f64, shape, offset, nbytes}}.
+Reader with numpy: `tools/check_convert.py` class `Engine`; unpacking: `convert.unpack_frags`.
+
+| tensor | dtype / shape | content |
+|---|---|---|
+| `embed` | f16 [V, 3584] | `normalize(E, dim=-1) * 1.2` (clean state and clean-estimate table) |
+| `self_cond_proj.*`, bias f32 [3584] | linear N=3584 K=7168 | input = `[x_t | self_cond]` |
+| `blocks.i.{attn.qkv, attn.proj, mlp.0, mlp.2}` | linears | original row order (qkv = q,k,v each [56 heads x 64]; mlp.0 = [gate 9600 | up 9600]) |
+| `blocks.i.q_norm`, `k_norm` | f32 [64] | QK-RMSNorm scales |
+| `output_head.proj` + `output_head.bias` f32 [V] | linear N=V K=3584 | |
+| `mod.s{32,64}` | f16 [steps, 34, 6, 3584] | row i: `mod1(c) ++ mod2(c)` = shift1, scale1, gate1, shift2, scale2, gate2, with `c = time_embed(s_i) + ref_time_embed(t_next_i)` |
+| `mod.clean` | f16 [1, 34, 6, 3584] | same with `c = time_embed(0)` (prefill and commit passes) |
+| `sched.s{32,64}` | f64 [steps, 5] | t, s (backtracked sigma), t_next, a, std of `sde_backtrack` (exact Python arithmetic) |
+
+Dropped: `mod1/mod2/time_embed/ref_time_embed` weights (folded into `mod.*`), `flow_velocity_head`
+(only read on the Euler branch, which needs `t_next <= 0.001`; the grid ends at 0.01), raw `embed_table`.
+
+Linear `L` (bits 4|8 quantized, 16 = fp16 passthrough):
+- `L.qweight` u8: fragment-packed. Units of 32 output cols x 32 k, ordered `[N/32][K/32][lane 32][bits words of 4 B]`.
+  For lane (g = lane/4, tq = lane%4), fragment f = ks*4 + nf (ks 0..1, nf 0..3) holds column `nf*8 + g` and
+  k = `ks*16 + tq*2 + {0, 1, 8, 9}` (b0..b3 of the mma.m16n8k16 B fragment).
+  bits 16: word 2f = (b0,b1), 2f+1 = (b2,b3) as half2. bits 8: word f = bytes b0..b3.
+  bits 4: word w holds fragments 2w, 2w+1 with nibbles (low first) `b0f0 b2f0 b0f1 b2f1 b1f0 b3f0 b1f1 b3f1`.
+- `L.scale`, `L.min`: f16 [K/128, N]; weight = `q * scale + min` (asymmetric, q unsigned).
+- Default bits: trunk linears 4 (RTN), `output_head.proj` and `self_cond_proj` 8. Override with
+  `--recipe recipe.json` ({name or regex: 4|8|16}); precomputed AWQ/GPTQ codes via `--qoverride file.safetensors`
+  with `{L}.qcodes` (u8 [N,K]), `{L}.scale`, `{L}.min` (f16 [K/128, N]).
