@@ -2,3 +2,9 @@ models/
 build/
 *.bin
 *.safetensors
+.venv/
+env/
+golden/
+eval/
+out/
+__pycache__/
