@@ -96,7 +96,10 @@ def make_hooks(spec: dict, art: Artifacts | None = None) -> Hooks:
             return Q.act_int8(x)
         return (Q.act_int8(x.float() / s) * s).to(x.dtype)
 
-    head = {"w8": Q.int8_per_channel, "w4": Q.rtn}.get(spec.get("head"))
+    head_fn = {"w8": Q.int8_per_channel, "w4": Q.rtn}.get(spec.get("head"))
+    # row-wise quantizers: chunk the 152k-row head so the fp32 temporaries stay small
+    head = None if head_fn is None else (
+        lambda w: torch.cat([head_fn(w[i:i + 8192]).to(w.dtype) for i in range(0, w.shape[0], 8192)]))
     kv = (lambda layer, k, v: (Q.fp8_per_head(k), Q.fp8_per_head(v))) if spec.get("kv") == "fp8" else None
     return Hooks(weight=weight if (w_mode or a8 == "smooth_down") else None, act=act if a8 else None,
                  kv=kv, head=head)

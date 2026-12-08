@@ -148,6 +148,8 @@ def run_batch(args, items, seed, render, tok, out_f, done):
             blocks = flicker_analysis(reader.take(k), end_pos, args.stable_stop)
             ok = TASKS[args.task][1](it, text)
             row = {"id": f"{it['id']}@{seed}", "task": args.task, "seed": seed, "steps": args.steps,
+                   "engine": os.path.realpath(args.engine), "engine_args": args.engine_args, "time": time.time(),
+                   "bin_mtime": os.path.getmtime(ROOT / "build/flung_engine"),
                    "correct": bool(ok), "text": text, "reply_tokens": len(reply), "hit_max_new": END_ID not in out_ids,
                    "wall_s": time.time() - t0, **r, "per_block": blocks}
             out_f.write(json.dumps(row) + "\n")
@@ -210,7 +212,7 @@ def main():
     ap.add_argument("--seeds", default="1973,1974,1975")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--he-all", action="store_true", help="all 164 HumanEval problems (default: 41-problem subset)")
-    ap.add_argument("--engine", default=str(ROOT / "out/flung8b.eng"))
+    ap.add_argument("--engine", required=True, help="engine file; pass the real file, not a symlink that may move")
     ap.add_argument("--engine-args", default="", help="extra flags, e.g. '--acc16 --kv-fp8'")
     ap.add_argument("--tag", default="w4rtn")
     ap.add_argument("--max-new", type=int, default=1024)
@@ -221,8 +223,9 @@ def main():
     res_dir = HERE / "results"
     res_dir.mkdir(exist_ok=True)
     if a.summarize:
-        for row in summarize(sorted(res_dir.glob("engine_*.jsonl"))):
-            print(json.dumps(row))
+        for path in sorted(res_dir.glob("engine_*.jsonl")):
+            for row in summarize([path]):
+                print(json.dumps({"file": path.name, **row}))
         return
     load, _ = TASKS[a.task]
     items = load_humaneval(n=164, stride=1) if (a.task == "humaneval" and a.he_all) else load()
@@ -234,6 +237,7 @@ def main():
         for seed in map(int, a.seeds.split(",")):
             while run_batch(a, items, seed, render, tok, f, done):
                 done = {json.loads(l)["id"] for l in path.read_text().splitlines()}
+                time.sleep(10)  # flock is not fair: give other GPU jobs a chance at the lock
     for row in summarize([path]):
         print(json.dumps(row))
 
