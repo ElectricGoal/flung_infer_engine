@@ -25,7 +25,8 @@ struct GenResult {
 
 class Engine {
  public:
-  Engine(const std::string& path, int ctx, int steps, bool acc16 = false, bool kv_fp8 = false);
+  Engine(const std::string& path, int ctx, int steps, bool acc16 = false, bool kv_fp8 = false,
+         bool a8 = false);
   ~Engine();
   Engine(const Engine&) = delete;
   Engine& operator=(const Engine&) = delete;
@@ -60,7 +61,11 @@ class Engine {
   // activations / state
   half *xin_, *act_, *u_, *q_, *o_;
   uint8_t *kc_, *vc_;  // [L][NH][cap][64] fp16 or e4m3
-  bool kv_fp8_ = false;
+  bool kv_fp8_ = false, a8_ = false;
+  int8_t* qa_ = nullptr;  // W4A8 scratch: int8 activations, row scales, group sums
+  float* sa_ = nullptr;
+  int* ag_ = nullptr;
+  void lin(const half* A, const QLinear& W, int splits);
   float *h_, *c_, *logits_, *x_, *x0_, *z_, *kw_;
   int *kidx_, *kcnt_, *argmax_, *ids_dev_;
   float2* rope_;

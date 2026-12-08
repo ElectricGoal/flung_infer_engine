@@ -43,3 +43,7 @@ struct FwdParams {
 
 // gemm.cu: C[split][128][N] (fp32) = A[128][K] (fp16) * W^T, K range split in `splits` parts.
 void gemm(const half* A, const QLinear& W, float* C, int splits, cudaStream_t st);
+// gemm_a8.cu (W4A8): quant_act makes per-row int8 A (s8-fragment k order), row scales sa and per-group sums ag
+// [128][K/128]; gemm_a8 then computes the same C as gemm() for 4-bit W on int8 tensor cores.
+void quant_act(const half* x, int K, int8_t* a, float* sa, int* ag, cudaStream_t st);
+void gemm_a8(const int8_t* A, const float* sa, const int* ag, const QLinear& W, float* C, int splits, cudaStream_t st);

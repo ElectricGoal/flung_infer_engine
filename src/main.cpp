@@ -2,6 +2,7 @@
 //              [--max-new 2048] [--ctx 4096] [--end-id 151645] [--noise FILE] [--force FILE] [--step-dump FILE]
 //              [--acc32]  (GEMMs accumulate in fp32; default fp16 per 64-k tile, ~1.3x faster, parity-neutral)
 //              [--kv-fp8] (e4m3 KV cache: half the memory)
+//              [--a8] (W4 trunk linears on int8 tensor cores with per-token int8 activations)
 // Reads one prompt per stdin line as space/comma separated token ids; writes one JSON line per prompt.
 #include <cstring>
 #include <iostream>
@@ -17,12 +18,13 @@ int main(int argc, char** argv) {
   }
   GenConfig cfg;
   int ctx = 4096;
-  bool acc16 = true, kv_fp8 = false;
+  bool acc16 = true, kv_fp8 = false, a8 = false;
   for (int i = 2; i < argc; i++) {
     const std::string a = argv[i];
     if (a == "--acc16") { acc16 = true; continue; }
     if (a == "--acc32") { acc16 = false; continue; }
     if (a == "--kv-fp8") { kv_fp8 = true; continue; }
+    if (a == "--a8") { a8 = true; continue; }
     if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", a.c_str()); return 2; }
     const char* v = argv[++i];
     if (a == "--steps") cfg.steps = atoi(v);
@@ -44,7 +46,7 @@ int main(int argc, char** argv) {
     return 2;
   }
   try {
-    Engine eng(argv[1], ctx, cfg.steps, acc16, kv_fp8);
+    Engine eng(argv[1], ctx, cfg.steps, acc16, kv_fp8, a8);
     fprintf(stderr, "loaded: weights %.0f MB, VRAM used %.0f MB\n", eng.weights_mb(), eng.vram_used_mb());
     std::string line;
     while (std::getline(std::cin, line)) {

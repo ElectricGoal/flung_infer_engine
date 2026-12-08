@@ -33,8 +33,8 @@ T* dalloc(size_t n) {
 
 }  // namespace
 
-Engine::Engine(const std::string& path, int ctx, int steps, bool acc16, bool kv_fp8)
-    : steps_(steps), kv_fp8_(kv_fp8) {
+Engine::Engine(const std::string& path, int ctx, int steps, bool acc16, bool kv_fp8, bool a8)
+    : steps_(steps), kv_fp8_(kv_fp8), a8_(a8) {
   FILE* f = fopen(path.c_str(), "rb");
   if (!f) throw std::runtime_error("cannot open " + path);
   char magic[8];
@@ -125,6 +125,7 @@ Engine::Engine(const std::string& path, int ctx, int steps, bool acc16, bool kv_
   u_ = dalloc<half>(BLK * FF);
   q_ = dalloc<half>(BLK * D);
   o_ = dalloc<half>(BLK * D);
+  if (a8_) qa_ = dalloc<int8_t>(BLK * FF), sa_ = dalloc<float>(BLK), ag_ = dalloc<int>(BLK * (FF / GROUP));
   const size_t kv_bytes = static_cast<size_t>(L_) * NH * cap_ * HD * (kv_fp8_ ? 1 : 2);
   kc_ = dalloc<uint8_t>(kv_bytes);
   vc_ = dalloc<uint8_t>(kv_bytes);
@@ -167,7 +168,7 @@ Engine::~Engine() {
   }
   for (auto g : graph_)
     if (g) cudaGraphExecDestroy(g);
-  for (void* p : std::initializer_list<void*>{wbuf_, xin_, act_, u_, q_, o_, kc_, vc_, h_, c_, logits_, x_, x0_, z_, kidx_,
+  for (void* p : std::initializer_list<void*>{wbuf_, xin_, act_, u_, q_, o_, qa_, sa_, ag_, kc_, vc_, h_, c_, logits_, x_, x0_, z_, kidx_,
                                               kw_, kcnt_, argmax_, ids_dev_, rope_, params_})
     cudaFree(p);
   cudaFreeHost(params_host_);
@@ -206,23 +207,23 @@ void Engine::forward(bool head, FILE* dump) {
     uint8_t* vc = vc_ + l * lstride;
     ln_mod(h_, act_, params_, l, 0, st_);
     mark("ln_mod");
-    gemm(act_, qkv_[l], c_, SPLIT_QKV, st_);
+    lin(act_, qkv_[l], SPLIT_QKV);
     mark("gemm_qkv");
     qkv_post(c_, SPLIT_QKV, qn_[l], kn_[l], rope_, q_, kc, vc, cap_, kv_fp8_, params_, st_);
     mark("qknorm_rope");
     attention(q_, kc, vc, o_, cap_, kv_fp8_, params_, st_);
     mark("attention");
-    gemm(o_, proj_[l], c_, SPLIT_PROJ, st_);
+    lin(o_, proj_[l], SPLIT_PROJ);
     mark("gemm_proj");
     residual(h_, c_, SPLIT_PROJ, params_, l, 0, nullptr, st_);
     mark("residual");
     ln_mod(h_, act_, params_, l, 1, st_);
     mark("ln_mod");
-    gemm(act_, mlp0_[l], c_, SPLIT_MLP0, st_);
+    lin(act_, mlp0_[l], SPLIT_MLP0);
     mark("gemm_mlp0");
     swiglu(c_, SPLIT_MLP0, u_, st_);
     mark("swiglu");
-    gemm(u_, mlp2_[l], c_, SPLIT_MLP2, st_);
+    lin(u_, mlp2_[l], SPLIT_MLP2);
     mark("gemm_mlp2");
     residual(h_, c_, SPLIT_MLP2, params_, l, 1, nullptr, st_);
     mark("residual");
@@ -235,6 +236,13 @@ void Engine::forward(bool head, FILE* dump) {
     mark("gemm_head");
     dump_h(logits_, static_cast<size_t>(BLK) * V_);
   }
+}
+
+// Trunk linear into c_: fp16-dequant GEMM, or W4A8 (per-token int8 activations) when a8_.
+void Engine::lin(const half* A, const QLinear& W, int splits) {
+  if (!a8_ || W.bits != 4) return gemm(A, W, c_, splits, st_);
+  quant_act(A, W.K, qa_, sa_, ag_, st_);
+  gemm_a8(qa_, sa_, ag_, W, c_, splits, st_);
 }
 
 void Engine::run_graph(bool head) {
