@@ -154,6 +154,13 @@ Engine::Engine(const std::string& path, int ctx, int steps) : steps_(steps) {
 }
 
 Engine::~Engine() {
+  if (prof_n_) {
+    double tot = 0;
+    for (auto& [k, v] : prof_ms_) tot += v;
+    fprintf(stderr, "profile over %d denoise forwards (ungraphed), per forward:\n", prof_n_);
+    for (auto& [k, v] : prof_ms_) fprintf(stderr, "  %-12s %7.3f ms  %5.1f%%\n", k.c_str(), v / prof_n_, 100 * v / tot);
+    fprintf(stderr, "  %-12s %7.3f ms\n", "total", tot / prof_n_);
+  }
   for (auto g : graph_)
     if (g) cudaGraphExecDestroy(g);
   for (void* p : std::initializer_list<void*>{wbuf_, xin_, act_, u_, q_, o_, kc_, vc_, h_, c_, logits_, x_, x0_, z_, kidx_,
@@ -178,33 +185,71 @@ void Engine::forward(bool head, FILE* dump) {
     fwrite(host.data(), sizeof(float), count, dump);
   };
   const size_t lstride = static_cast<size_t>(NH) * cap_ * HD;
+  auto mark = [&](const char* name) {  // FLUNG_PROFILE: events between ops (never inside a captured graph)
+    if (!prof_) return;
+    cudaEvent_t e;
+    CK(cudaEventCreate(&e));
+    CK(cudaEventRecord(e, st_));
+    prof_->push_back({name, e});
+  };
+  mark("start");
   gemm(xin_, scp_, c_, SPLIT_SCP, st_);
   residual(h_, c_, SPLIT_SCP, params_, 0, 0, scp_bias_, st_);
+  mark("input_proj");
   dump_h(h_, BLK * D);
   for (int l = 0; l < L_; l++) {
     half* kc = kc_ + l * lstride;
     half* vc = vc_ + l * lstride;
     ln_mod(h_, act_, params_, l, 0, st_);
+    mark("ln_mod");
     gemm(act_, qkv_[l], c_, SPLIT_QKV, st_);
+    mark("gemm_qkv");
     qkv_post(c_, SPLIT_QKV, qn_[l], kn_[l], rope_, q_, kc, vc, cap_, params_, st_);
+    mark("qknorm_rope");
     attention(q_, kc, vc, o_, cap_, params_, st_);
+    mark("attention");
     gemm(o_, proj_[l], c_, SPLIT_PROJ, st_);
+    mark("gemm_proj");
     residual(h_, c_, SPLIT_PROJ, params_, l, 0, nullptr, st_);
+    mark("residual");
     ln_mod(h_, act_, params_, l, 1, st_);
+    mark("ln_mod");
     gemm(act_, mlp0_[l], c_, SPLIT_MLP0, st_);
+    mark("gemm_mlp0");
     swiglu(c_, SPLIT_MLP0, u_, st_);
+    mark("swiglu");
     gemm(u_, mlp2_[l], c_, SPLIT_MLP2, st_);
+    mark("gemm_mlp2");
     residual(h_, c_, SPLIT_MLP2, params_, l, 1, nullptr, st_);
+    mark("residual");
     dump_h(h_, BLK * D);
   }
   if (head) {
     final_ln(h_, act_, st_);
+    mark("final_ln");
     gemm(act_, head_, logits_, 1, st_);
+    mark("gemm_head");
     dump_h(logits_, static_cast<size_t>(BLK) * V_);
   }
 }
 
 void Engine::run_graph(bool head) {
+  static const bool profile = getenv("FLUNG_PROFILE") != nullptr;
+  if (profile && head) {  // ungraphed forward with per-op events; accumulate into prof_ms_
+    std::vector<std::pair<const char*, cudaEvent_t>> marks;
+    prof_ = &marks;
+    forward(head);
+    prof_ = nullptr;
+    CK(cudaStreamSynchronize(st_));
+    for (size_t i = 1; i < marks.size(); i++) {
+      float ms = 0;
+      CK(cudaEventElapsedTime(&ms, marks[i - 1].second, marks[i].second));
+      prof_ms_[marks[i].first] += ms;
+    }
+    for (auto& m : marks) CK(cudaEventDestroy(m.second));
+    prof_n_++;
+    return;
+  }
   cudaGraphExec_t& g = graph_[head];
   if (!g) {
     cudaGraph_t graph;

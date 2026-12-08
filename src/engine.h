@@ -1,5 +1,7 @@
 #pragma once
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "common.h"
@@ -60,4 +62,7 @@ class Engine {
   int kcap_ = 0;
   cudaStream_t st_;
   cudaGraphExec_t graph_[2] = {nullptr, nullptr};
+  std::vector<std::pair<const char*, cudaEvent_t>>* prof_ = nullptr;
+  std::map<std::string, double> prof_ms_;
+  int prof_n_ = 0;
 };
