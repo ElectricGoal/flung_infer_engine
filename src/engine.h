@@ -25,7 +25,7 @@ struct GenResult {
 
 class Engine {
  public:
-  Engine(const std::string& path, int ctx, int steps, bool acc16 = false);
+  Engine(const std::string& path, int ctx, int steps, bool acc16 = false, bool kv_fp8 = false);
   ~Engine();
   Engine(const Engine&) = delete;
   Engine& operator=(const Engine&) = delete;
@@ -58,7 +58,9 @@ class Engine {
   std::vector<double> sched_;  // [steps][t, s, t_next, a, std]
 
   // activations / state
-  half *xin_, *act_, *u_, *q_, *o_, *kc_, *vc_;
+  half *xin_, *act_, *u_, *q_, *o_;
+  uint8_t *kc_, *vc_;  // [L][NH][cap][64] fp16 or e4m3
+  bool kv_fp8_ = false;
   float *h_, *c_, *logits_, *x_, *x0_, *z_, *kw_;
   int *kidx_, *kcnt_, *argmax_, *ids_dev_;
   float2* rope_;

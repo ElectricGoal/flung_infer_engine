@@ -54,6 +54,20 @@ constexpr float HSCALE = 1099511627776.f;  // 2^40  // bins cover (max - l)/T in
 
 __device__ __forceinline__ int bin_of(float d) { return min(static_cast<int>(d * (NB / DMAX)), NB); }
 
+// Kept-set description per row, used by the dense fallback when the nucleus overflows the sparse list:
+// v kept iff bin < bstar, or bin == bstar and (d, v) <= (dcut, icut) in (d asc, index asc) order.
+struct RowMeta {
+  float mx, zk, dcut;
+  int bstar, icut;
+};
+__device__ RowMeta g_meta[BLK];
+
+__device__ __forceinline__ bool kept(const RowMeta& m, int v, float d, float top_p) {
+  if (top_p >= 1.f) return true;
+  const int b = bin_of(d);
+  return b < m.bstar || (b == m.bstar && (d < m.dcut || (d == m.dcut && v <= m.icut)));
+}
+
 template <typename T, typename Op>
 __device__ __forceinline__ T block_reduce(T v, Op op, T* red) {
   for (int o = 16; o; o >>= 1) v = op(v, __shfl_xor_sync(0xffffffffu, v, o));
@@ -193,31 +207,54 @@ __global__ void __launch_bounds__(NT) nucleus_kernel(const float* __restrict__ l
   if (tid == 0) {
     float before = s_before;
     int cnt = s_cnt;
+    RowMeta m{mx, 0.f, -INFINITY, bstar, -1};
     for (int i = 0; i < nb && before <= top_p * z; i++) {
       if (cnt < cap) kidx[static_cast<size_t>(r) * cap + cnt] = bi[i], kw[static_cast<size_t>(r) * cap + cnt] = bd[i];
       cnt++;
       before += __expf(-bd[i]);
+      m.dcut = bd[i], m.icut = bi[i];
     }
     s_cnt = cnt;
+    g_meta[r] = m;
   }
   __syncthreads();
   const int cnt = min(s_cnt, cap);
   float zk = 0.f;
-  for (int k = tid; k < cnt; k += NT) zk += __expf(-kw[static_cast<size_t>(r) * cap + k]);
+  if (s_cnt > cap) {  // overflow: normalizer over the full kept set; x0 takes the dense path
+    const RowMeta m = g_meta[r];
+    for (int v = tid; v < V; v += NT) {
+      const float d = (mx - (l[v] + bias[v])) * invT;
+      if (kept(m, v, d, top_p)) zk += __expf(-d);
+    }
+  } else {
+    for (int k = tid; k < cnt; k += NT) zk += __expf(-kw[static_cast<size_t>(r) * cap + k]);
+  }
   zk = block_reduce(zk, [](float a, float b) { return a + b; }, redf);
+  if (tid == 0) g_meta[r].zk = zk;
   for (int k = tid; k < cnt; k += NT) kw[static_cast<size_t>(r) * cap + k] = __expf(-kw[static_cast<size_t>(r) * cap + k]) / zk;
   if (tid == 0) kcnt[r] = s_cnt;  // > cap means truncated
 }
 
-// x0[r] = sum_k w_k E'[idx_k]
+// x0[r] = sum_k w_k E'[idx_k]; rows whose nucleus overflowed the list scan the whole vocabulary (dense fallback)
 __global__ void x0_kernel(const half* __restrict__ E, const int* __restrict__ kidx, const float* __restrict__ kw,
-                          const int* __restrict__ kcnt, int cap, float* __restrict__ x0) {
+                          const int* __restrict__ kcnt, int cap, const float* __restrict__ logits,
+                          const float* __restrict__ bias, int V, float invT, float top_p, float* __restrict__ x0) {
   const int r = blockIdx.y, c = blockIdx.x * blockDim.x + threadIdx.x;
-  const int n = min(kcnt[r], cap);
-  const int* ix = kidx + static_cast<size_t>(r) * cap;
-  const float* w = kw + static_cast<size_t>(r) * cap;
   float acc = 0.f;
-  for (int k = 0; k < n; k++) acc += w[k] * __half2float(E[static_cast<size_t>(ix[k]) * D + c]);
+  if (kcnt[r] > cap) {
+    const RowMeta m = g_meta[r];
+    const float* l = logits + static_cast<size_t>(r) * V;
+    for (int v = 0; v < V; v++) {
+      const float d = (m.mx - (l[v] + bias[v])) * invT;
+      if (kept(m, v, d, top_p)) acc += __expf(-d) * __half2float(E[static_cast<size_t>(v) * D + c]);
+    }
+    acc /= m.zk;
+  } else {
+    const int n = kcnt[r];
+    const int* ix = kidx + static_cast<size_t>(r) * cap;
+    const float* w = kw + static_cast<size_t>(r) * cap;
+    for (int k = 0; k < n; k++) acc += w[k] * __half2float(E[static_cast<size_t>(ix[k]) * D + c]);
+  }
   x0[static_cast<size_t>(r) * D + c] = acc;
 }
 
@@ -236,5 +273,5 @@ void arrival(float* x, const float* x0, const float* z, float tn, cudaStream_t s
 void clean_estimate(const float* logits, const float* bias, int V, float temperature, float top_p, int* argmax,
                     int* kidx, float* kw, int* kcnt, int cap, const half* E, float* x0, cudaStream_t st) {
   nucleus_kernel<<<BLK, NT, 0, st>>>(logits, bias, V, 1.f / temperature, top_p, argmax, kidx, kw, kcnt, cap);
-  x0_kernel<<<dim3(D / 256, BLK), 256, 0, st>>>(E, kidx, kw, kcnt, cap, x0);
+  x0_kernel<<<dim3(D / 256, BLK), 256, 0, st>>>(E, kidx, kw, kcnt, cap, logits, bias, V, 1.f / temperature, top_p, x0);
 }

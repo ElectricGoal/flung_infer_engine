@@ -33,7 +33,8 @@ T* dalloc(size_t n) {
 
 }  // namespace
 
-Engine::Engine(const std::string& path, int ctx, int steps, bool acc16) : steps_(steps) {
+Engine::Engine(const std::string& path, int ctx, int steps, bool acc16, bool kv_fp8)
+    : steps_(steps), kv_fp8_(kv_fp8) {
   FILE* f = fopen(path.c_str(), "rb");
   if (!f) throw std::runtime_error("cannot open " + path);
   char magic[8];
@@ -102,6 +103,7 @@ Engine::Engine(const std::string& path, int ctx, int steps, bool acc16) : steps_
   scp_ = lin("self_cond_proj");
   scp_bias_ = static_cast<const float*>(ptr("self_cond_proj.bias"));
   head_ = lin("output_head.proj");
+  head_.acc16 = acc16 && getenv("FLUNG_HEAD_ACC32") == nullptr;
   head_bias_ = static_cast<const float*>(ptr("output_head.bias"));
   mod_ = static_cast<const half*>(ptr("mod." + tab));
   mod_clean_ = static_cast<const half*>(ptr("mod.clean"));
@@ -123,8 +125,9 @@ Engine::Engine(const std::string& path, int ctx, int steps, bool acc16) : steps_
   u_ = dalloc<half>(BLK * FF);
   q_ = dalloc<half>(BLK * D);
   o_ = dalloc<half>(BLK * D);
-  kc_ = dalloc<half>(static_cast<size_t>(L_) * NH * cap_ * HD);
-  vc_ = dalloc<half>(static_cast<size_t>(L_) * NH * cap_ * HD);
+  const size_t kv_bytes = static_cast<size_t>(L_) * NH * cap_ * HD * (kv_fp8_ ? 1 : 2);
+  kc_ = dalloc<uint8_t>(kv_bytes);
+  vc_ = dalloc<uint8_t>(kv_bytes);
   h_ = dalloc<float>(BLK * D);
   const size_t csz = std::max({SPLIT_QKV * 3 * D, SPLIT_PROJ * D, SPLIT_MLP0 * 2 * FF, SPLIT_MLP2 * D, SPLIT_SCP * D});
   c_ = dalloc<float>(BLK * csz);
@@ -132,7 +135,7 @@ Engine::Engine(const std::string& path, int ctx, int steps, bool acc16) : steps_
   x_ = dalloc<float>(BLK * D);
   x0_ = dalloc<float>(BLK * D);
   z_ = dalloc<float>(BLK * D);
-  kcap_ = NUCLEUS_CAP;
+  kcap_ = getenv("FLUNG_NUCLEUS_CAP") ? std::max(1, atoi(getenv("FLUNG_NUCLEUS_CAP"))) : NUCLEUS_CAP;  // test hook
   kidx_ = dalloc<int>(static_cast<size_t>(BLK) * kcap_);
   kw_ = dalloc<float>(static_cast<size_t>(BLK) * kcap_);
   kcnt_ = dalloc<int>(BLK);
@@ -185,7 +188,7 @@ void Engine::forward(bool head, FILE* dump) {
     CK(cudaStreamSynchronize(st_));
     fwrite(host.data(), sizeof(float), count, dump);
   };
-  const size_t lstride = static_cast<size_t>(NH) * cap_ * HD;
+  const size_t lstride = static_cast<size_t>(NH) * cap_ * HD * (kv_fp8_ ? 1 : 2);  // bytes
   auto mark = [&](const char* name) {  // FLUNG_PROFILE: events between ops (never inside a captured graph)
     if (!prof_) return;
     cudaEvent_t e;
@@ -199,15 +202,15 @@ void Engine::forward(bool head, FILE* dump) {
   mark("input_proj");
   dump_h(h_, BLK * D);
   for (int l = 0; l < L_; l++) {
-    half* kc = kc_ + l * lstride;
-    half* vc = vc_ + l * lstride;
+    uint8_t* kc = kc_ + l * lstride;
+    uint8_t* vc = vc_ + l * lstride;
     ln_mod(h_, act_, params_, l, 0, st_);
     mark("ln_mod");
     gemm(act_, qkv_[l], c_, SPLIT_QKV, st_);
     mark("gemm_qkv");
-    qkv_post(c_, SPLIT_QKV, qn_[l], kn_[l], rope_, q_, kc, vc, cap_, params_, st_);
+    qkv_post(c_, SPLIT_QKV, qn_[l], kn_[l], rope_, q_, kc, vc, cap_, kv_fp8_, params_, st_);
     mark("qknorm_rope");
-    attention(q_, kc, vc, o_, cap_, params_, st_);
+    attention(q_, kc, vc, o_, cap_, kv_fp8_, params_, st_);
     mark("attention");
     gemm(o_, proj_[l], c_, SPLIT_PROJ, st_);
     mark("gemm_proj");

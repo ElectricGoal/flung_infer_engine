@@ -1,5 +1,9 @@
 // Flash attention, head_dim 64: 128 block queries vs kv_len cached keys (past + current block).
 // No mask inside the range: bidirectional within the block, block-causal by construction of the cache.
+#include <cuda_fp8.h>
+
+#include <type_traits>
+
 #include "common.h"
 #include "mma.cuh"
 
@@ -9,25 +13,58 @@ constexpr int QT = 64, KT = 64, WARPS = 4;
 
 __device__ __forceinline__ int swz(int r, int c) { return r * HD + ((c ^ (r & 7)) << 3); }
 
+// FP8: K/V tiles are copied raw (e4m3) and widened to fp16 in shared memory before the MMAs.
+template <bool FP8>
 __global__ void __launch_bounds__(WARPS * 32)
-    attn_kernel(const half* __restrict__ Q, const half* __restrict__ Kc, const half* __restrict__ Vc, half* __restrict__ O,
+    attn_kernel(const half* __restrict__ Q, const void* __restrict__ Kc_, const void* __restrict__ Vc_, half* __restrict__ O,
                 int cap, const FwdParams* __restrict__ p) {
+  using T = std::conditional_t<FP8, uint8_t, half>;
+  constexpr int NBUF = FP8 ? 1 : 2;  // fp16 tiles: double-buffered via cp.async; fp8: raw double buffer below
   __shared__ __align__(16) half sq[QT * HD];
-  __shared__ __align__(16) half sk[2][KT * HD];
-  __shared__ __align__(16) half sv[2][KT * HD];
+  __shared__ __align__(16) half sk[NBUF][KT * HD];
+  __shared__ __align__(16) half sv[NBUF][KT * HD];
+  __shared__ __align__(16) uint8_t raw[FP8 ? 2 : 1][2][FP8 ? KT * HD : 16];
+  const T* Kc = static_cast<const T*>(Kc_);
+  const T* Vc = static_cast<const T*>(Vc_);
   const int h = blockIdx.x, q0 = blockIdx.y * QT;
   const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
   const int kv_len = p->kv_len;
   const half* q = Q + (static_cast<size_t>(h) * BLK + q0) * HD;
-  const half* k = Kc + static_cast<size_t>(h) * cap * HD;
-  const half* v = Vc + static_cast<size_t>(h) * cap * HD;
+  const T* k = Kc + static_cast<size_t>(h) * cap * HD;
+  const T* v = Vc + static_cast<size_t>(h) * cap * HD;
 
   for (int i = tid; i < QT * 8; i += WARPS * 32) cp_async16(sq + swz(i >> 3, i & 7), q + i * 8);
   auto load_kv = [&](int buf, int t0) {
+    if constexpr (FP8) {  // 16 B = 16 elements; rows are 64 B
+      for (int i = tid; i < KT * 4; i += WARPS * 32) {
+        const size_t off = static_cast<size_t>(t0) * HD + i * 16;
+        cp_async16(raw[buf][0] + i * 16, k + off);
+        cp_async16(raw[buf][1] + i * 16, v + off);
+      }
+    } else {
+      for (int i = tid; i < KT * 8; i += WARPS * 32) {
+        const size_t off = static_cast<size_t>(t0 + (i >> 3)) * HD + (i & 7) * 8;
+        cp_async16(sk[buf] + swz(i >> 3, i & 7), k + off);
+        cp_async16(sv[buf] + swz(i >> 3, i & 7), v + off);
+      }
+    }
+  };
+  auto widen = [&](int buf) {  // raw e4m3 -> fp16 swizzled tiles (8 elements per 16 B chunk)
     for (int i = tid; i < KT * 8; i += WARPS * 32) {
-      const size_t off = static_cast<size_t>(t0 + (i >> 3)) * HD + (i & 7) * 8;
-      cp_async16(sk[buf] + swz(i >> 3, i & 7), k + off);
-      cp_async16(sv[buf] + swz(i >> 3, i & 7), v + off);
+      const int r = i >> 3, c = i & 7;
+#pragma unroll
+      for (int m = 0; m < 2; m++) {
+        const uint2 src = *reinterpret_cast<const uint2*>(raw[buf][m] + r * HD + c * 8);
+        const uint32_t w[2] = {src.x, src.y};
+        uint4 dst;
+        uint32_t* d = reinterpret_cast<uint32_t*>(&dst);
+#pragma unroll
+        for (int j = 0; j < 4; j++) {
+          const __half2_raw h2 = __nv_cvt_fp8x2_to_halfraw2(static_cast<__nv_fp8x2_storage_t>(w[j >> 1] >> (16 * (j & 1))), __NV_E4M3);
+          d[j] = static_cast<uint32_t>(h2.x) | (static_cast<uint32_t>(h2.y) << 16);
+        }
+        *reinterpret_cast<uint4*>((m ? sv[0] : sk[0]) + swz(r, c)) = dst;
+      }
     }
   };
   load_kv(0, 0);
@@ -45,12 +82,16 @@ __global__ void __launch_bounds__(WARPS * 32)
     cp_commit();
     cp_wait<1>();
     __syncthreads();
+    if constexpr (FP8) {
+      widen(t & 1);
+      __syncthreads();
+    }
     if (t == 0) {
 #pragma unroll
       for (int ks = 0; ks < 4; ks++) ldmatrix_x4(qa[ks], sq + swz(warp * 16 + (lane & 15), ks * 2 + (lane >> 4)));
     }
-    const half* kb = sk[t & 1];
-    const half* vb = sv[t & 1];
+    const half* kb = sk[FP8 ? 0 : (t & 1)];
+    const half* vb = sv[FP8 ? 0 : (t & 1)];
     float s[8][4] = {};
 #pragma unroll
     for (int j = 0; j < 8; j++) {
@@ -123,7 +164,9 @@ __global__ void __launch_bounds__(WARPS * 32)
 
 }  // namespace
 
-void attention(const half* Q, const half* Kc, const half* Vc, half* O, int cap, const FwdParams* p, cudaStream_t st) {
-  attn_kernel<<<dim3(NH, BLK / QT), WARPS * 32, 0, st>>>(Q, Kc, Vc, O, cap, p);
+void attention(const half* Q, const void* Kc, const void* Vc, half* O, int cap, bool fp8, const FwdParams* p,
+               cudaStream_t st) {
+  if (fp8) attn_kernel<true><<<dim3(NH, BLK / QT), WARPS * 32, 0, st>>>(Q, Kc, Vc, O, cap, p);
+  else attn_kernel<false><<<dim3(NH, BLK / QT), WARPS * 32, 0, st>>>(Q, Kc, Vc, O, cap, p);
   CK(cudaGetLastError());
 }
