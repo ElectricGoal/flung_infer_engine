@@ -1,10 +1,17 @@
 models/
 build/
-*.bin
-*.safetensors
 .venv/
 env/
-golden/
-eval/
 out/
 __pycache__/
+# large binaries: kept on the run machine only
+*.safetensors
+*.pt
+*.eng
+*.bin
+golden/quant/gptq/
+golden/**/*.log
+eval/bin/
+eval/results/*.log
+# invalid runs (engine symlink moved mid-run)
+eval/results/*INVALID*
