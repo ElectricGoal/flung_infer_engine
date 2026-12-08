@@ -163,7 +163,11 @@ def main():
 # Mixed-precision study: all-GPTQ W4 base, one matrix type / one block raised to W8.
 LAYER_CONFIGS = [("gptq_base", {"w": "gptq"})] + [
     (f"gptq_w8_{lin}", {"w": "gptq", "w8_names": [lin]}) for lin in LIN] + [
-    (f"gptq_w8_L{layer:02d}", {"w": "gptq", "w8_layers": [layer]}) for layer in range(34)]
+    (f"gptq_w8_L{layer:02d}", {"w": "gptq", "w8_layers": [layer]}) for layer in range(34)] + [
+    # type-based recipe candidates (single-block gains are noise-level, per-type gains are not)
+    ("gptq_w8_qkv+proj_all", {"w": "gptq", "w8_names": ["attn.qkv.weight", "attn.proj.weight"]}),
+    ("gptq_w8_proj_all+down_L18-33", {"w": "gptq", "w8_names": ["attn.proj.weight"],
+                                      "w8": [[i, "mlp.2.weight"] for i in range(18, 34)]})]
 
 
 def matrix_error_proxy(rp: Replay, runs, qdir: Path, art):
