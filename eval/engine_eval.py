@@ -124,7 +124,7 @@ def run_batch(args, items, seed, render, tok, out_f, done):
     try:
         reader = StepDumpReader(fifo)
         reader.start()
-        cmd = [str(ROOT / "build/flung_engine"), args.engine, "--steps", str(args.steps), "--stable-stop",
+        cmd = [args.bin, args.engine, "--steps", str(args.steps), "--stable-stop",
                str(args.stable_stop), "--seed", str(seed), "--max-new", str(args.max_new), "--ctx", str(args.ctx),
                "--end-id", str(END_ID), "--step-dump", fifo] + args.engine_args.split()
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -149,7 +149,7 @@ def run_batch(args, items, seed, render, tok, out_f, done):
             ok = TASKS[args.task][1](it, text)
             row = {"id": f"{it['id']}@{seed}", "task": args.task, "seed": seed, "steps": args.steps,
                    "engine": os.path.realpath(args.engine), "engine_args": args.engine_args, "time": time.time(),
-                   "bin_mtime": os.path.getmtime(ROOT / "build/flung_engine"),
+                   "bin": args.bin, "bin_sha256": args.bin_sha256,
                    "correct": bool(ok), "text": text, "reply_tokens": len(reply), "hit_max_new": END_ID not in out_ids,
                    "wall_s": time.time() - t0, **r, "per_block": blocks}
             out_f.write(json.dumps(row) + "\n")
@@ -213,6 +213,8 @@ def main():
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--he-all", action="store_true", help="all 164 HumanEval problems (default: 41-problem subset)")
     ap.add_argument("--engine", required=True, help="engine file; pass the real file, not a symlink that may move")
+    ap.add_argument("--bin", required=True, help="frozen engine binary (eval/bin/flung_engine.<sha>)")
+    ap.add_argument("--only", default=None, help="comma list of item ids (self-checks)")
     ap.add_argument("--engine-args", default="", help="extra flags, e.g. '--acc16 --kv-fp8'")
     ap.add_argument("--tag", default="w4rtn")
     ap.add_argument("--max-new", type=int, default=1024)
@@ -230,6 +232,11 @@ def main():
     load, _ = TASKS[a.task]
     items = load_humaneval(n=164, stride=1) if (a.task == "humaneval" and a.he_all) else load()
     items = items[: a.limit] if a.limit else items
+    if a.only:
+        items = [it for it in items if it["id"] in a.only.split(",")]
+    import hashlib
+
+    a.bin_sha256 = hashlib.sha256(Path(a.bin).read_bytes()).hexdigest()
     tok, render = make_render()
     path = res_dir / f"engine_{a.tag}_{a.task}_s{a.steps}.jsonl"
     done = {json.loads(l)["id"] for l in path.read_text().splitlines()} if path.exists() else set()
