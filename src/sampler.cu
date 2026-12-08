@@ -48,8 +48,9 @@ __global__ void arrival_kernel(float* __restrict__ x, const float* __restrict__ 
 }
 
 // ---------------------------------------------------------------- top-p clean estimate
-constexpr int NT = 1024, NB = 2048, BCAP = 4096;
-constexpr float DMAX = 32.f;  // bins cover (max - l)/T in [0, 32); mass beyond is < 152k * e^-32
+constexpr int NT = 1024, NB = 2048, BCAP = 2048;
+constexpr float DMAX = 32.f;
+constexpr float HSCALE = 1099511627776.f;  // 2^40  // bins cover (max - l)/T in [0, 32); mass beyond is < 152k * e^-32
 
 __device__ __forceinline__ int bin_of(float d) { return min(static_cast<int>(d * (NB / DMAX)), NB); }
 
@@ -69,7 +70,7 @@ __global__ void __launch_bounds__(NT) nucleus_kernel(const float* __restrict__ l
                                                      int V, float invT, float top_p, int* __restrict__ argmax_out,
                                                      int* __restrict__ kidx, float* __restrict__ kw,
                                                      int* __restrict__ kcnt, int cap) {
-  __shared__ float hist[NB];
+  __shared__ unsigned long long hist[NB];  // fixed-point mass (2^40 = 1): order-independent, deterministic
   __shared__ float bd[BCAP];
   __shared__ int bi[BCAP];
   __shared__ float redf[32];
@@ -91,7 +92,7 @@ __global__ void __launch_bounds__(NT) nucleus_kernel(const float* __restrict__ l
   best = block_reduce(best, [](auto a, auto b) { return a > b ? a : b; }, redu);
   const int amax = 0xffffffffu - static_cast<uint32_t>(best);
   const float mx = l[amax] + bias[amax];
-  for (int i = tid; i < NB; i += NT) hist[i] = 0.f;
+  for (int i = tid; i < NB; i += NT) hist[i] = 0ull;
   if (tid == 0) argmax_out[r] = amax, s_nb = 0, s_cnt = 0;
   __syncthreads();
 
@@ -101,13 +102,13 @@ __global__ void __launch_bounds__(NT) nucleus_kernel(const float* __restrict__ l
     const float d = (mx - (l[v] + bias[v])) * invT, e = __expf(-d);
     z += e;
     const int b = bin_of(d);
-    if (b < NB) atomicAdd(&hist[b], e);
+    if (b < NB) atomicAdd(&hist[b], static_cast<unsigned long long>(e * HSCALE));
   }
   z = block_reduce(z, [](float a, float b) { return a + b; }, redf);
   if (tid < 32) {  // crossing bin: first b with cum(through b) > p * Z. Lane j sums bins [64j, 64j+64).
     static_assert(NB == 32 * 64);
     float part = 0.f;
-    for (int j = 0; j < 64; j++) part += hist[tid * 64 + j];
+    for (int j = 0; j < 64; j++) part += hist[tid * 64 + j] / HSCALE;
     float inc = part;
     for (int o = 1; o < 32; o <<= 1) {
       const float t = __shfl_up_sync(0xffffffffu, inc, o);
@@ -120,7 +121,7 @@ __global__ void __launch_bounds__(NT) nucleus_kernel(const float* __restrict__ l
       int found = NB + 1;  // none: everything kept
       if (hit) {
         for (int j = 0; j < 64; j++) {
-          const float hv = hist[ln * 64 + j];
+          const float hv = hist[ln * 64 + j] / HSCALE;
           if (acc + hv > top_p * z) { found = ln * 64 + j; break; }
           acc += hv;
         }
@@ -131,13 +132,37 @@ __global__ void __launch_bounds__(NT) nucleus_kernel(const float* __restrict__ l
   __syncthreads();
   const int bstar = s_bstar;
 
-  // pass 3: collect kept tokens (bins < b*) and the crossing bin's members
-  for (int v = tid; v < V; v += NT) {
+  // pass 3: kept tokens (bins < b*) in vocab order (contiguous chunk per thread + block scan: deterministic);
+  // the crossing bin's members go to smem and are resolved after sorting.
+  const int chunk = (V + NT - 1) / NT, v0 = min(V, tid * chunk), v1 = min(V, v0 + chunk);
+  auto bin_at = [&](int v) { return top_p >= 1.f ? -1 : bin_of((mx - (l[v] + bias[v])) * invT); };
+  int mine = 0;
+  for (int v = v0; v < v1; v++) mine += bin_at(v) < bstar;
+  int off = mine;  // inclusive block scan
+  for (int o = 1; o < 32; o <<= 1) {
+    const int t = __shfl_up_sync(0xffffffffu, off, o);
+    if ((tid & 31) >= o) off += t;
+  }
+  __shared__ int wsum[NT / 32];
+  if ((tid & 31) == 31) wsum[tid >> 5] = off;
+  __syncthreads();
+  if (tid < 32) {
+    int w = wsum[tid];
+    for (int o = 1; o < 32; o <<= 1) {
+      const int t = __shfl_up_sync(0xffffffffu, w, o);
+      if (tid >= o) w += t;
+    }
+    wsum[tid] = w;
+  }
+  __syncthreads();
+  off += (tid >= 32 ? wsum[(tid >> 5) - 1] : 0) - mine;
+  if (tid == NT - 1) s_cnt = off + mine;
+  for (int v = v0; v < v1; v++) {
     const float d = (mx - (l[v] + bias[v])) * invT;
     const int b = top_p >= 1.f ? -1 : bin_of(d);
     if (b < bstar) {
-      const int k = atomicAdd(&s_cnt, 1);
-      if (k < cap) kidx[static_cast<size_t>(r) * cap + k] = v, kw[static_cast<size_t>(r) * cap + k] = d;
+      if (off < cap) kidx[static_cast<size_t>(r) * cap + off] = v, kw[static_cast<size_t>(r) * cap + off] = d;
+      off++;
     } else if (b == bstar) {
       const int k = atomicAdd(&s_nb, 1);
       if (k < BCAP) bd[k] = d, bi[k] = v;

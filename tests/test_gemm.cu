@@ -8,6 +8,7 @@ int main(int argc, char** argv) {
   int n, k, bits;
   if (!f || fread(&n, 4, 1, f) != 1 || fread(&k, 4, 1, f) != 1 || fread(&bits, 4, 1, f) != 1) return 2;
   const int splits = argc > 2 ? atoi(argv[2]) : 1;
+  const bool acc16 = argc > 3 && atoi(argv[3]);
   size_t na = 128ull * k * 2, nw = (size_t)n * k * bits / 8, ns = bits < 16 ? (size_t)k / 128 * n * 2 : 0;
   std::vector<uint8_t> a(na), w(nw), s(ns), m(ns);
   std::vector<float> c(128ull * n), got(128ull * n * splits);
@@ -17,7 +18,7 @@ int main(int argc, char** argv) {
   CK(cudaMalloc(&da, na)); CK(cudaMalloc(&dw, nw)); CK(cudaMalloc(&dc, got.size() * 4));
   if (ns) { CK(cudaMalloc(&ds, ns)); CK(cudaMalloc(&dm, ns)); CK(cudaMemcpy(ds, s.data(), ns, cudaMemcpyHostToDevice)); CK(cudaMemcpy(dm, m.data(), ns, cudaMemcpyHostToDevice)); }
   CK(cudaMemcpy(da, a.data(), na, cudaMemcpyHostToDevice)); CK(cudaMemcpy(dw, w.data(), nw, cudaMemcpyHostToDevice));
-  QLinear L{n, k, bits, (const uint8_t*)dw, (const half*)ds, (const half*)dm};
+  QLinear L{n, k, bits, acc16, (const uint8_t*)dw, (const half*)ds, (const half*)dm};
   gemm((const half*)da, L, dc, splits, 0);
   CK(cudaDeviceSynchronize());
   cudaEvent_t e0, e1; cudaEventCreate(&e0); cudaEventCreate(&e1);
@@ -30,6 +31,6 @@ int main(int argc, char** argv) {
     err += (v - c[i]) * (v - c[i]); ref += c[i] * c[i]; maxe = fmax(maxe, fabs(v - c[i]));
   }
   double rel = sqrt(err / ref);
-  printf("N=%d K=%d bits=%d splits=%d rel=%.2e maxabs=%.2e  %.3f ms  %.1f TFLOPS\n", n, k, bits, splits, rel, maxe, ms, 2.0 * 128 * n * k / ms / 1e9);
-  return rel < 1e-3 ? 0 : 1;
+  printf("acc16=%d N=%d K=%d bits=%d splits=%d rel=%.2e maxabs=%.2e  %.3f ms  %.1f TFLOPS\n", acc16, n, k, bits, splits, rel, maxe, ms, 2.0 * 128 * n * k / ms / 1e9);
+  return rel < (acc16 ? 3e-3 : 1e-3) ? 0 : 1;
 }

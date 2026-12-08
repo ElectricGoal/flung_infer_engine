@@ -56,7 +56,7 @@ __device__ __forceinline__ void decode_unit(const uint32_t* wds, const half2* s2
   }
 }
 
-template <int BITS>
+template <int BITS, bool ACC16>
 __global__ void __launch_bounds__(THREADS, 1)
     gemm_kernel(const half* __restrict__ A, const uint8_t* __restrict__ W, const half* __restrict__ S,
                 const half* __restrict__ Mn, float* __restrict__ C, int N, int K, int kt_per_split) {
@@ -123,6 +123,9 @@ __global__ void __launch_bounds__(THREADS, 1)
         m2[nf] = __half2half2(ss[BN + col]);
       }
     }
+    // ACC16: the tile's 64-long partial dot products accumulate in fp16 (2x MMA rate on GeForce Ada),
+    // then fold into the fp32 accumulators once per tile.
+    uint32_t hacc[4][4][2] = {};
 #pragma unroll
     for (int u = 0; u < 2; u++) {  // two 32-k units per tile
       uint32_t wds[BITS];
@@ -140,9 +143,21 @@ __global__ void __launch_bounds__(THREADS, 1)
           uint32_t a[4];
           ldmatrix_x4(a, sa + r * BK + ((kchunk ^ (r & 7)) << 3));
 #pragma unroll
-          for (int nf = 0; nf < 4; nf++) mma16816(acc[mf][nf], a, b[ks * 4 + nf][0], b[ks * 4 + nf][1]);
+          for (int nf = 0; nf < 4; nf++) {
+            if constexpr (ACC16) mma16816_f16(hacc[mf][nf], a, b[ks * 4 + nf][0], b[ks * 4 + nf][1]);
+            else mma16816(acc[mf][nf], a, b[ks * 4 + nf][0], b[ks * 4 + nf][1]);
+          }
         }
       }
+    }
+    if constexpr (ACC16) {
+#pragma unroll
+      for (int mf = 0; mf < 4; mf++)
+#pragma unroll
+        for (int nf = 0; nf < 4; nf++) {
+          const float2 lo = __half22float2(u2h(hacc[mf][nf][0])), hi = __half22float2(u2h(hacc[mf][nf][1]));
+          acc[mf][nf][0] += lo.x, acc[mf][nf][1] += lo.y, acc[mf][nf][2] += hi.x, acc[mf][nf][3] += hi.y;
+        }
     }
   }
   cp_wait<0>();
@@ -158,18 +173,18 @@ __global__ void __launch_bounds__(THREADS, 1)
     }
 }
 
-template <int BITS>
+template <int BITS, bool ACC16>
 void launch(const half* A, const QLinear& W, float* C, int splits, cudaStream_t st) {
   constexpr int smem = Cfg<BITS>::STAGE * Cfg<BITS>::STAGES;
   static bool init = false;
   if (!init) {
-    CK(cudaFuncSetAttribute(gemm_kernel<BITS>, cudaFuncAttributeMaxDynamicSharedMemorySize, smem));
+    CK(cudaFuncSetAttribute(gemm_kernel<BITS, ACC16>, cudaFuncAttributeMaxDynamicSharedMemorySize, smem));
     init = true;
   }
   const int KT = W.K / BK;
   const int per = (KT + splits - 1) / splits;
   dim3 grid(W.N / BN, splits);
-  gemm_kernel<BITS><<<grid, THREADS, smem, st>>>(A, W.w, W.s, W.m, C, W.N, W.K, per);
+  gemm_kernel<BITS, ACC16><<<grid, THREADS, smem, st>>>(A, W.w, W.s, W.m, C, W.N, W.K, per);
   CK(cudaGetLastError());
 }
 
@@ -181,9 +196,9 @@ void gemm(const half* A, const QLinear& W, float* C, int splits, cudaStream_t st
     exit(1);
   }
   switch (W.bits) {
-    case 4: launch<4>(A, W, C, splits, st); break;
-    case 8: launch<8>(A, W, C, splits, st); break;
-    case 16: launch<16>(A, W, C, splits, st); break;
+    case 4: W.acc16 ? launch<4, true>(A, W, C, splits, st) : launch<4, false>(A, W, C, splits, st); break;
+    case 8: W.acc16 ? launch<8, true>(A, W, C, splits, st) : launch<8, false>(A, W, C, splits, st); break;
+    case 16: W.acc16 ? launch<16, true>(A, W, C, splits, st) : launch<16, false>(A, W, C, splits, st); break;
     default: fprintf(stderr, "gemm: bits=%d\n", W.bits); exit(1);
   }
 }

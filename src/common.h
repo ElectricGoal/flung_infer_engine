@@ -26,6 +26,7 @@ constexpr float LN_EPS = 1e-6f;
 // Packed linear (layout: see PLAN.md "Engine weight format").
 struct QLinear {
   int N = 0, K = 0, bits = 0;
+  bool acc16 = false;          // fp16 accumulation within each 64-k tile
   const uint8_t* w = nullptr;  // fragment-packed codes / fp16
   const half* s = nullptr;     // [K/128, N]
   const half* m = nullptr;     // [K/128, N]
