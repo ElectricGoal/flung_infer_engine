@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline converter: model.safetensors (bf16, 18 GB) -> one engine weight file.
 
-Streams tensor by tensor through a read-only mmap, so peak RAM stays ~2-3 GB.
+Streams tensor by tensor with plain reads; peak RSS is reported in RESULTS.md.
 Format: see PLAN.md "Engine weight format". Usage:
   python tools/convert.py models/flung-8b out/flung8b.eng [--recipe recipe.json] [--qoverride q.safetensors]
 """
@@ -36,16 +36,19 @@ class SafeTensors:
             self.header = json.loads(f.read(n))
         self.header.pop("__metadata__", None)
         self.base = 8 + n
-        self.mm = np.memmap(path, dtype=np.uint8, mode="r")
+        self.path = path
+        self.size = os.path.getsize(path)
 
     def get(self, name: str) -> torch.Tensor:
         """fp32 copy of a bf16 tensor."""
         h = self.header[name]
         assert h["dtype"] == "BF16", (name, h["dtype"])
         a, b = h["data_offsets"]
-        if self.base + b > self.mm.size:
+        if self.base + b > self.size:
             raise RuntimeError(f"{name} not fully downloaded yet")
-        raw = np.frombuffer(self.mm[self.base + a : self.base + b], dtype=np.uint16).astype(np.int32) << 16
+        with open(self.path, "rb") as f:  # plain reads, no mmap: RSS stays the real working set
+            f.seek(self.base + a)
+            raw = np.fromfile(f, dtype=np.uint16, count=(b - a) // 2).astype(np.int32) << 16
         return torch.from_numpy(raw.view(np.float32)).reshape(h["shape"])
 
 

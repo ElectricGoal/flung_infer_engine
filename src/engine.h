@@ -32,7 +32,7 @@ class Engine {
   int vocab() const { return V_; }
 
  private:
-  void forward(bool head);
+  void forward(bool head, FILE* dump = nullptr);
   void run_graph(bool head);
   void set_params(int n, int past, int pos0, const half* mod);
   void clean_pass(const int* ids_host, int n, int past, int pos0);

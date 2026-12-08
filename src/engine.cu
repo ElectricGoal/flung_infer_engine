@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <map>
@@ -168,10 +169,18 @@ double Engine::vram_used_mb() const {
   return (tot - fr) / 1e6;
 }
 
-void Engine::forward(bool head) {
+void Engine::forward(bool head, FILE* dump) {
+  auto dump_h = [&](const float* buf, size_t count) {  // debug only: never inside a captured graph
+    if (!dump) return;
+    std::vector<float> host(count);
+    CK(cudaMemcpyAsync(host.data(), buf, count * sizeof(float), cudaMemcpyDeviceToHost, st_));
+    CK(cudaStreamSynchronize(st_));
+    fwrite(host.data(), sizeof(float), count, dump);
+  };
   const size_t lstride = static_cast<size_t>(NH) * cap_ * HD;
   gemm(xin_, scp_, c_, SPLIT_SCP, st_);
   residual(h_, c_, SPLIT_SCP, params_, 0, 0, scp_bias_, st_);
+  dump_h(h_, BLK * D);
   for (int l = 0; l < L_; l++) {
     half* kc = kc_ + l * lstride;
     half* vc = vc_ + l * lstride;
@@ -186,10 +195,12 @@ void Engine::forward(bool head) {
     swiglu(c_, SPLIT_MLP0, u_, st_);
     gemm(u_, mlp2_[l], c_, SPLIT_MLP2, st_);
     residual(h_, c_, SPLIT_MLP2, params_, l, 1, nullptr, st_);
+    dump_h(h_, BLK * D);
   }
   if (head) {
     final_ln(h_, act_, st_);
     gemm(act_, head_, logits_, 1, st_);
+    dump_h(logits_, static_cast<size_t>(BLK) * V_);
   }
 }
 
@@ -216,6 +227,16 @@ void Engine::clean_pass(const int* ids_host, int n, int past, int pos0) {
   set_params(n, past, pos0, mod_clean_);
   CK(cudaMemcpyAsync(ids_dev_, ids_host, n * sizeof(int), cudaMemcpyHostToDevice, st_));
   clean_embed(ids_dev_, embed_, xin_, params_, st_);
+  static const char* dump_path = getenv("FLUNG_DUMP");  // parity: dump the first clean pass per layer
+  static bool dumped = false;
+  if (dump_path && !dumped) {
+    FILE* f = fopen(dump_path, "wb");
+    if (!f) throw std::runtime_error(std::string("cannot write ") + dump_path);
+    forward(true, f);
+    fclose(f);
+    dumped = true;
+    return;
+  }
   run_graph(false);
 }
 
