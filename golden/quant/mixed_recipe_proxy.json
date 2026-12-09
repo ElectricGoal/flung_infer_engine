@@ -1,0 +1,1385 @@
+{
+ "method": "proxy_ij = GPTQ output-error energy of matrix j in block i (matrix_error_proxy.json) divided by the\nmean residual-stream energy entering block i (golden per-layer dumps; the next LayerNorm divides by\nthat norm, so this is the error the block actually injects). Per-type multipliers k_m are fitted so\nthat, per matrix type, the predicted gains sum to the measured \"type m everywhere at W8\" gains\n(layers.jsonl). Validation: Spearman correlation of predicted vs measured per-block gains for every\nblock with a measured gptq_w8_L unit. Greedy by predicted gain / extra MB under each budget.",
+ "type_multipliers": {
+  "qkv": 4.5008501940569925e-05,
+  "proj": 0.0003411922732807014,
+  "up": 7.652178804483397e-05,
+  "down": 3.717405133073354e-05
+ },
+ "validation": {
+  "blocks": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "pred_block_gain": [
+   0.017114463210256902,
+   0.0030355669657846857,
+   0.002289281956156342,
+   0.0025929300195353215,
+   0.0104455515063155,
+   0.0025482989109101703,
+   0.0003662714660713223,
+   0.00039255840650380137,
+   0.0005906709879866854
+  ],
+  "measured_block_gain": [
+   -0.0006630669940601575,
+   -0.000618114254691271,
+   -0.001242099566892918,
+   0.00040932243520575007,
+   0.0006517908789893667,
+   -0.0005703026598149474,
+   0.0007079303264618808,
+   -0.00046553340825150613,
+   0.0010190400210294825
+  ],
+  "spearman": -0.41666666666666674,
+  "rms_measured_block_gain": 0.0007482189964628634
+ },
+ "score": "argmax_agree_all + x0_cos_all on the 4 replay runs",
+ "base_score": 1.9338793526996265,
+ "ranking": [
+  {
+   "layer": 0,
+   "matrix": "qkv",
+   "name": "blocks.0.attn.qkv",
+   "proxy": 190.01246291376864,
+   "gain_pred": 0.008552176305786826,
+   "extra_mb": 18.375,
+   "gain_per_mb": 0.00046542456085914703
+  },
+  {
+   "layer": 0,
+   "matrix": "proj",
+   "name": "blocks.0.attn.proj",
+   "proxy": 6.724716738223556,
+   "gain_pred": 0.0022944213910832782,
+   "extra_mb": 6.125,
+   "gain_per_mb": 0.00037459941078910665
+  },
+  {
+   "layer": 4,
+   "matrix": "down",
+   "name": "blocks.4.mlp.2",
+   "proxy": 122.1632593400825,
+   "gain_pred": 0.004541303273437941,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 0.000276803247142884
+  },
+  {
+   "layer": 0,
+   "matrix": "up",
+   "name": "blocks.0.mlp.0",
+   "proxy": 77.97371918848224,
+   "gain_pred": 0.0059666884128084414,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 0.0001818419325808287
+  },
+  {
+   "layer": 4,
+   "matrix": "up",
+   "name": "blocks.4.mlp.0",
+   "proxy": 73.09645505974648,
+   "gain_pred": 0.005593471440910652,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 0.00017046770105632464
+  },
+  {
+   "layer": 1,
+   "matrix": "up",
+   "name": "blocks.1.mlp.0",
+   "proxy": 29.91949759691634,
+   "gain_pred": 0.0022894934535191516,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 6.97750385834408e-05
+  },
+  {
+   "layer": 10,
+   "matrix": "proj",
+   "name": "blocks.10.attn.proj",
+   "proxy": 0.9808031181900984,
+   "gain_pred": 0.0003346424455360801,
+   "extra_mb": 6.125,
+   "gain_per_mb": 5.4635501312013075e-05
+  },
+  {
+   "layer": 3,
+   "matrix": "up",
+   "name": "blocks.3.mlp.0",
+   "proxy": 21.289035495236487,
+   "gain_pred": 0.0016290750618454335,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 4.964800188481321e-05
+  },
+  {
+   "layer": 2,
+   "matrix": "up",
+   "name": "blocks.2.mlp.0",
+   "proxy": 19.519423602008736,
+   "gain_pred": 0.0014936611956302421,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 4.552110310492166e-05
+  },
+  {
+   "layer": 5,
+   "matrix": "up",
+   "name": "blocks.5.mlp.0",
+   "proxy": 19.248210170840196,
+   "gain_pred": 0.001472907458935451,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 4.48886082723185e-05
+  },
+  {
+   "layer": 3,
+   "matrix": "down",
+   "name": "blocks.3.mlp.2",
+   "proxy": 17.0167262074976,
+   "gain_pred": 0.0006325806535185546,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 3.8557296976369044e-05
+  },
+  {
+   "layer": 2,
+   "matrix": "down",
+   "name": "blocks.2.mlp.2",
+   "proxy": 14.087335118343788,
+   "gain_pred": 0.0005236833188025572,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 3.191974514606063e-05
+  },
+  {
+   "layer": 1,
+   "matrix": "qkv",
+   "name": "blocks.1.attn.qkv",
+   "proxy": 12.265516855185131,
+   "gain_pred": 0.0005520525391786932,
+   "extra_mb": 18.375,
+   "gain_per_mb": 3.0043675601561532e-05
+  },
+  {
+   "layer": 5,
+   "matrix": "down",
+   "name": "blocks.5.mlp.2",
+   "proxy": 13.002417586342116,
+   "gain_pred": 0.0004833525387783143,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 2.94614880779163e-05
+  },
+  {
+   "layer": 15,
+   "matrix": "proj",
+   "name": "blocks.15.attn.proj",
+   "proxy": 0.5230673298007243,
+   "gain_pred": 0.0001784665313335755,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.913739287078784e-05
+  },
+  {
+   "layer": 5,
+   "matrix": "proj",
+   "name": "blocks.5.attn.proj",
+   "proxy": 0.46716078995315663,
+   "gain_pred": 0.00015939165191172577,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.6023126842730738e-05
+  },
+  {
+   "layer": 18,
+   "matrix": "proj",
+   "name": "blocks.18.attn.proj",
+   "proxy": 0.44881716234361835,
+   "gain_pred": 0.00015313294790741274,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.5001297617536776e-05
+  },
+  {
+   "layer": 8,
+   "matrix": "proj",
+   "name": "blocks.8.attn.proj",
+   "proxy": 0.43304099476506674,
+   "gain_pred": 0.00014775024142762942,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.412248839634766e-05
+  },
+  {
+   "layer": 5,
+   "matrix": "qkv",
+   "name": "blocks.5.attn.qkv",
+   "proxy": 9.612567462386437,
+   "gain_pred": 0.00043264726128467926,
+   "extra_mb": 18.375,
+   "gain_per_mb": 2.3545429185560778e-05
+  },
+  {
+   "layer": 16,
+   "matrix": "proj",
+   "name": "blocks.16.attn.proj",
+   "proxy": 0.38791196557977176,
+   "gain_pred": 0.0001323525653689475,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.1608582101052656e-05
+  },
+  {
+   "layer": 22,
+   "matrix": "proj",
+   "name": "blocks.22.attn.proj",
+   "proxy": 0.38779313755044376,
+   "gain_pred": 0.00013231202216349163,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.1601962802202716e-05
+  },
+  {
+   "layer": 17,
+   "matrix": "proj",
+   "name": "blocks.17.attn.proj",
+   "proxy": 0.3759418086740721,
+   "gain_pred": 0.00012826844032276516,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.094178617514533e-05
+  },
+  {
+   "layer": 0,
+   "matrix": "down",
+   "name": "blocks.0.mlp.2",
+   "proxy": 8.101809993718918,
+   "gain_pred": 0.0003011771005783571,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 1.8357461368585576e-05
+  },
+  {
+   "layer": 14,
+   "matrix": "proj",
+   "name": "blocks.14.attn.proj",
+   "proxy": 0.32034811114287115,
+   "gain_pred": 0.00010930030028201499,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.7844946984818775e-05
+  },
+  {
+   "layer": 3,
+   "matrix": "proj",
+   "name": "blocks.3.attn.proj",
+   "proxy": 0.31001347795782447,
+   "gain_pred": 0.00010577420329208674,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.726925768034069e-05
+  },
+  {
+   "layer": 19,
+   "matrix": "proj",
+   "name": "blocks.19.attn.proj",
+   "proxy": 0.3033721591012659,
+   "gain_pred": 0.00010350823661383554,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.6899303936952743e-05
+  },
+  {
+   "layer": 20,
+   "matrix": "proj",
+   "name": "blocks.20.attn.proj",
+   "proxy": 0.29896049004169056,
+   "gain_pred": 0.00010200300921843689,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.6653552525459086e-05
+  },
+  {
+   "layer": 1,
+   "matrix": "proj",
+   "name": "blocks.1.attn.proj",
+   "proxy": 0.2906336024146476,
+   "gain_pred": 9.916193949961315e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.6189704408100108e-05
+  },
+  {
+   "layer": 4,
+   "matrix": "qkv",
+   "name": "blocks.4.attn.qkv",
+   "proxy": 5.849524108508296,
+   "gain_pred": 0.0002632783171892062,
+   "extra_mb": 18.375,
+   "gain_per_mb": 1.4328071683766323e-05
+  },
+  {
+   "layer": 9,
+   "matrix": "proj",
+   "name": "blocks.9.attn.proj",
+   "proxy": 0.2554953565446323,
+   "gain_pred": 8.717304151212642e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.4232333308102273e-05
+  },
+  {
+   "layer": 2,
+   "matrix": "qkv",
+   "name": "blocks.2.attn.qkv",
+   "proxy": 5.556473112483236,
+   "gain_pred": 0.00025008853086592634,
+   "extra_mb": 18.375,
+   "gain_per_mb": 1.3610260183179665e-05
+  },
+  {
+   "layer": 21,
+   "matrix": "proj",
+   "name": "blocks.21.attn.proj",
+   "proxy": 0.23545362186988114,
+   "gain_pred": 8.033495649795942e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.3115911264972966e-05
+  },
+  {
+   "layer": 22,
+   "matrix": "down",
+   "name": "blocks.22.mlp.2",
+   "proxy": 5.46764369017712,
+   "gain_pred": 0.00020325446719680562,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 1.2388843714852914e-05
+  },
+  {
+   "layer": 3,
+   "matrix": "qkv",
+   "name": "blocks.3.attn.qkv",
+   "proxy": 5.010166771980128,
+   "gain_pred": 0.00022550010087924653,
+   "extra_mb": 18.375,
+   "gain_per_mb": 1.2272114333564436e-05
+  },
+  {
+   "layer": 10,
+   "matrix": "down",
+   "name": "blocks.10.mlp.2",
+   "proxy": 5.057254825363395,
+   "gain_pred": 0.00018799865047065874,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 1.1458965362021105e-05
+  },
+  {
+   "layer": 7,
+   "matrix": "proj",
+   "name": "blocks.7.attn.proj",
+   "proxy": 0.20202222086580343,
+   "gain_pred": 6.892842079041942e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.1253619720884804e-05
+  },
+  {
+   "layer": 10,
+   "matrix": "up",
+   "name": "blocks.10.mlp.0",
+   "proxy": 4.394310736814296,
+   "gain_pred": 0.00033626051480564176,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.0247939498838606e-05
+  },
+  {
+   "layer": 6,
+   "matrix": "proj",
+   "name": "blocks.6.attn.proj",
+   "proxy": 0.18392922998383152,
+   "gain_pred": 6.275523210095242e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.0245752179747333e-05
+  },
+  {
+   "layer": 10,
+   "matrix": "qkv",
+   "name": "blocks.10.attn.qkv",
+   "proxy": 3.491391226369721,
+   "gain_pred": 0.0001571422887873504,
+   "extra_mb": 18.375,
+   "gain_per_mb": 8.551961294549682e-06
+  },
+  {
+   "layer": 13,
+   "matrix": "up",
+   "name": "blocks.13.mlp.0",
+   "proxy": 3.6190506681315315,
+   "gain_pred": 0.00027693622815027583,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 8.43996123886555e-06
+  },
+  {
+   "layer": 4,
+   "matrix": "proj",
+   "name": "blocks.4.attn.proj",
+   "proxy": 0.13921321934106315,
+   "gain_pred": 4.749847477770224e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 7.754853024930977e-06
+  },
+  {
+   "layer": 8,
+   "matrix": "up",
+   "name": "blocks.8.mlp.0",
+   "proxy": 3.262180034644851,
+   "gain_pred": 0.0002496278491751824,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 7.607705879624607e-06
+  },
+  {
+   "layer": 9,
+   "matrix": "up",
+   "name": "blocks.9.mlp.0",
+   "proxy": 3.011049108304765,
+   "gain_pred": 0.00023041086165828355,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 7.022045307681023e-06
+  },
+  {
+   "layer": 22,
+   "matrix": "up",
+   "name": "blocks.22.mlp.0",
+   "proxy": 3.00270829807752,
+   "gain_pred": 0.00022977260794595215,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 7.002593765971875e-06
+  },
+  {
+   "layer": 12,
+   "matrix": "proj",
+   "name": "blocks.12.attn.proj",
+   "proxy": 0.12495940210153136,
+   "gain_pred": 4.263518247081874e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 6.960846117684693e-06
+  },
+  {
+   "layer": 7,
+   "matrix": "up",
+   "name": "blocks.7.mlp.0",
+   "proxy": 2.886268233856367,
+   "gain_pred": 0.00022086240603169422,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 6.731044755251633e-06
+  },
+  {
+   "layer": 22,
+   "matrix": "qkv",
+   "name": "blocks.22.attn.qkv",
+   "proxy": 2.567353770791643,
+   "gain_pred": 0.00011555274717480519,
+   "extra_mb": 18.375,
+   "gain_per_mb": 6.288584880261507e-06
+  },
+  {
+   "layer": 8,
+   "matrix": "qkv",
+   "name": "blocks.8.attn.qkv",
+   "proxy": 2.5581554980876104,
+   "gain_pred": 0.00011513874669995584,
+   "extra_mb": 18.375,
+   "gain_per_mb": 6.2660542421744675e-06
+  },
+  {
+   "layer": 9,
+   "matrix": "down",
+   "name": "blocks.9.mlp.2",
+   "proxy": 2.734083442973149,
+   "gain_pred": 0.00010163695825159252,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 6.195014598192306e-06
+  },
+  {
+   "layer": 6,
+   "matrix": "up",
+   "name": "blocks.6.mlp.0",
+   "proxy": 2.515819094022804,
+   "gain_pred": 0.00019251497547195922,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 5.867123062002567e-06
+  },
+  {
+   "layer": 15,
+   "matrix": "qkv",
+   "name": "blocks.15.attn.qkv",
+   "proxy": 2.3939980413738637,
+   "gain_pred": 0.00010775026549089614,
+   "extra_mb": 18.375,
+   "gain_per_mb": 5.863960026715437e-06
+  },
+  {
+   "layer": 1,
+   "matrix": "down",
+   "name": "blocks.1.mlp.2",
+   "proxy": 2.5517539840701526,
+   "gain_pred": 9.485903358722768e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 5.781883951983401e-06
+  },
+  {
+   "layer": 18,
+   "matrix": "qkv",
+   "name": "blocks.18.attn.qkv",
+   "proxy": 2.3368597222900895,
+   "gain_pred": 0.00010517855534553319,
+   "extra_mb": 18.375,
+   "gain_per_mb": 5.724003012001807e-06
+  },
+  {
+   "layer": 25,
+   "matrix": "proj",
+   "name": "blocks.25.attn.proj",
+   "proxy": 0.09512578592626263,
+   "gain_pred": 3.245618314779489e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 5.298968677191003e-06
+  },
+  {
+   "layer": 9,
+   "matrix": "qkv",
+   "name": "blocks.9.attn.qkv",
+   "proxy": 2.143898077763816,
+   "gain_pred": 9.649364079341684e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 5.251354601002277e-06
+  },
+  {
+   "layer": 14,
+   "matrix": "qkv",
+   "name": "blocks.14.attn.qkv",
+   "proxy": 2.034928814813587,
+   "gain_pred": 9.1589097510459e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 4.984440680841306e-06
+  },
+  {
+   "layer": 8,
+   "matrix": "down",
+   "name": "blocks.8.mlp.2",
+   "proxy": 2.1023845366916993,
+   "gain_pred": 7.815415068391768e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 4.763681565495935e-06
+  },
+  {
+   "layer": 17,
+   "matrix": "qkv",
+   "name": "blocks.17.attn.qkv",
+   "proxy": 1.9445131462031704,
+   "gain_pred": 8.751962371434913e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 4.762972719148252e-06
+  },
+  {
+   "layer": 12,
+   "matrix": "qkv",
+   "name": "blocks.12.attn.qkv",
+   "proxy": 1.94418133016249,
+   "gain_pred": 8.750468917143824e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 4.762159954908203e-06
+  },
+  {
+   "layer": 13,
+   "matrix": "down",
+   "name": "blocks.13.mlp.2",
+   "proxy": 2.1011301050110682,
+   "gain_pred": 7.810751837623101e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 4.7608392153131285e-06
+  },
+  {
+   "layer": 16,
+   "matrix": "qkv",
+   "name": "blocks.16.attn.qkv",
+   "proxy": 1.826524287676205,
+   "gain_pred": 8.220912194637257e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 4.473965820210752e-06
+  },
+  {
+   "layer": 20,
+   "matrix": "qkv",
+   "name": "blocks.20.attn.qkv",
+   "proxy": 1.6953161309277143,
+   "gain_pred": 7.630363936873953e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 4.152579013264737e-06
+  },
+  {
+   "layer": 6,
+   "matrix": "qkv",
+   "name": "blocks.6.attn.qkv",
+   "proxy": 1.6384206313633916,
+   "gain_pred": 7.374285816618902e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 4.013216770949062e-06
+  },
+  {
+   "layer": 14,
+   "matrix": "up",
+   "name": "blocks.14.mlp.0",
+   "proxy": 1.7078894829237496,
+   "gain_pred": 0.00013069075701629227,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 3.9829564043060504e-06
+  },
+  {
+   "layer": 13,
+   "matrix": "proj",
+   "name": "blocks.13.attn.proj",
+   "proxy": 0.06858379979816376,
+   "gain_pred": 2.3400262563364e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 3.820451030753307e-06
+  },
+  {
+   "layer": 19,
+   "matrix": "qkv",
+   "name": "blocks.19.attn.qkv",
+   "proxy": 1.5064440501880225,
+   "gain_pred": 6.780278995624763e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 3.6899477527209593e-06
+  },
+  {
+   "layer": 2,
+   "matrix": "proj",
+   "name": "blocks.2.attn.proj",
+   "proxy": 0.06403694505602364,
+   "gain_pred": 2.184891085761608e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 3.5671691196107885e-06
+  },
+  {
+   "layer": 21,
+   "matrix": "qkv",
+   "name": "blocks.21.attn.qkv",
+   "proxy": 1.4017918709409911,
+   "gain_pred": 6.309255214352274e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 3.433608279919605e-06
+  },
+  {
+   "layer": 7,
+   "matrix": "qkv",
+   "name": "blocks.7.attn.qkv",
+   "proxy": 1.359305521082463,
+   "gain_pred": 6.118030518346745e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 3.3295404181478885e-06
+  },
+  {
+   "layer": 24,
+   "matrix": "proj",
+   "name": "blocks.24.attn.proj",
+   "proxy": 0.059629510521010974,
+   "gain_pred": 2.0345128249279234e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 3.3216535917190588e-06
+  },
+  {
+   "layer": 15,
+   "matrix": "up",
+   "name": "blocks.15.mlp.0",
+   "proxy": 1.3903321057347948,
+   "gain_pred": 0.00010639069870696566,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 3.242383198688477e-06
+  },
+  {
+   "layer": 11,
+   "matrix": "qkv",
+   "name": "blocks.11.attn.qkv",
+   "proxy": 1.2168181729914436,
+   "gain_pred": 5.476716310040614e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 2.9805258830153e-06
+  },
+  {
+   "layer": 13,
+   "matrix": "qkv",
+   "name": "blocks.13.attn.qkv",
+   "proxy": 1.1610938597070404,
+   "gain_pred": 5.2259095237808154e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 2.8440323938943214e-06
+  },
+  {
+   "layer": 15,
+   "matrix": "down",
+   "name": "blocks.15.mlp.2",
+   "proxy": 1.1589367803371609,
+   "gain_pred": 4.308237536132868e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 2.625973355357177e-06
+  },
+  {
+   "layer": 23,
+   "matrix": "proj",
+   "name": "blocks.23.attn.proj",
+   "proxy": 0.04557187893292401,
+   "gain_pred": 1.5548772970797247e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.538575178905673e-06
+  },
+  {
+   "layer": 7,
+   "matrix": "down",
+   "name": "blocks.7.mlp.2",
+   "proxy": 1.1187178424063275,
+   "gain_pred": 4.15872744982203e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 2.534843397986761e-06
+  },
+  {
+   "layer": 6,
+   "matrix": "down",
+   "name": "blocks.6.mlp.2",
+   "proxy": 1.0022690290261247,
+   "gain_pred": 3.7258400332221625e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 2.2709882107258896e-06
+  },
+  {
+   "layer": 14,
+   "matrix": "down",
+   "name": "blocks.14.mlp.2",
+   "proxy": 0.9908477410256021,
+   "gain_pred": 3.683382478582711e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 2.245109320278986e-06
+  },
+  {
+   "layer": 33,
+   "matrix": "proj",
+   "name": "blocks.33.attn.proj",
+   "proxy": 0.03739939742126529,
+   "gain_pred": 1.2760385425489904e-05,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.0833282327330456e-06
+  },
+  {
+   "layer": 16,
+   "matrix": "up",
+   "name": "blocks.16.mlp.0",
+   "proxy": 0.8276310728718153,
+   "gain_pred": 6.333180953761559e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.9301122906701897e-06
+  },
+  {
+   "layer": 11,
+   "matrix": "up",
+   "name": "blocks.11.mlp.0",
+   "proxy": 0.8030901733812023,
+   "gain_pred": 6.145389602836532e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.872880640864467e-06
+  },
+  {
+   "layer": 12,
+   "matrix": "up",
+   "name": "blocks.12.mlp.0",
+   "proxy": 0.7905866761033451,
+   "gain_pred": 6.049710605984998e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.8437213275382852e-06
+  },
+  {
+   "layer": 21,
+   "matrix": "up",
+   "name": "blocks.21.mlp.0",
+   "proxy": 0.7692761918314772,
+   "gain_pred": 5.886638969926534e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.7940233051204674e-06
+  },
+  {
+   "layer": 20,
+   "matrix": "up",
+   "name": "blocks.20.mlp.0",
+   "proxy": 0.760725464014929,
+   "gain_pred": 5.821207271765837e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.7740822161572074e-06
+  },
+  {
+   "layer": 17,
+   "matrix": "up",
+   "name": "blocks.17.mlp.0",
+   "proxy": 0.7395977282399165,
+   "gain_pred": 5.659534059881561e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.7248103801543806e-06
+  },
+  {
+   "layer": 18,
+   "matrix": "up",
+   "name": "blocks.18.mlp.0",
+   "proxy": 0.7143994846444074,
+   "gain_pred": 5.466712594329796e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.6660457430338426e-06
+  },
+  {
+   "layer": 19,
+   "matrix": "up",
+   "name": "blocks.19.mlp.0",
+   "proxy": 0.6813980078252783,
+   "gain_pred": 5.214179392897806e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.5890832435498077e-06
+  },
+  {
+   "layer": 11,
+   "matrix": "proj",
+   "name": "blocks.11.attn.proj",
+   "proxy": 0.02837023640794442,
+   "gain_pred": 9.679705453537476e-06,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.5803600740469349e-06
+  },
+  {
+   "layer": 21,
+   "matrix": "down",
+   "name": "blocks.21.mlp.2",
+   "proxy": 0.6067470337858786,
+   "gain_pred": 2.2555245378726568e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 1.3747959087985718e-06
+  },
+  {
+   "layer": 32,
+   "matrix": "proj",
+   "name": "blocks.32.attn.proj",
+   "proxy": 0.021012406845034894,
+   "gain_pred": 7.169270858556425e-06,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.1704932013969673e-06
+  },
+  {
+   "layer": 23,
+   "matrix": "up",
+   "name": "blocks.23.mlp.0",
+   "proxy": 0.46023824478470865,
+   "gain_pred": 3.521825341754189e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.0733181993917527e-06
+  },
+  {
+   "layer": 18,
+   "matrix": "down",
+   "name": "blocks.18.mlp.2",
+   "proxy": 0.4687479519183644,
+   "gain_pred": 1.7425260425789495e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 1.0621111116671692e-06
+  },
+  {
+   "layer": 16,
+   "matrix": "down",
+   "name": "blocks.16.mlp.2",
+   "proxy": 0.45719106097888024,
+   "gain_pred": 1.6995643968781422e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 1.035924965716201e-06
+  },
+  {
+   "layer": 23,
+   "matrix": "down",
+   "name": "blocks.23.mlp.2",
+   "proxy": 0.4367211964005842,
+   "gain_pred": 1.623469617221468e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 9.895433857349901e-07
+  },
+  {
+   "layer": 25,
+   "matrix": "qkv",
+   "name": "blocks.25.attn.qkv",
+   "proxy": 0.39329024847353783,
+   "gain_pred": 1.7701404911628456e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 9.633417638981473e-07
+  },
+  {
+   "layer": 17,
+   "matrix": "down",
+   "name": "blocks.17.mlp.2",
+   "proxy": 0.42408397721232066,
+   "gain_pred": 1.576491953743244e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 9.609093813292155e-07
+  },
+  {
+   "layer": 20,
+   "matrix": "down",
+   "name": "blocks.20.mlp.2",
+   "proxy": 0.4167278645940895,
+   "gain_pred": 1.549146302936766e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 9.442415560757431e-07
+  },
+  {
+   "layer": 24,
+   "matrix": "qkv",
+   "name": "blocks.24.attn.qkv",
+   "proxy": 0.3761305447000211,
+   "gain_pred": 1.6929072351038524e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 9.213100599204639e-07
+  },
+  {
+   "layer": 19,
+   "matrix": "down",
+   "name": "blocks.19.mlp.2",
+   "proxy": 0.3798387397899377,
+   "gain_pred": 1.4120144810352285e-05,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 8.606564455833774e-07
+  },
+  {
+   "layer": 23,
+   "matrix": "qkv",
+   "name": "blocks.23.attn.qkv",
+   "proxy": 0.3447851172877866,
+   "gain_pred": 1.5518261620526972e-05,
+   "extra_mb": 18.375,
+   "gain_per_mb": 8.445312446545291e-07
+  },
+  {
+   "layer": 31,
+   "matrix": "proj",
+   "name": "blocks.31.attn.proj",
+   "proxy": 0.01234263758369707,
+   "gain_pred": 4.211212575461426e-06,
+   "extra_mb": 6.125,
+   "gain_per_mb": 6.875449102794165e-07
+  },
+  {
+   "layer": 30,
+   "matrix": "proj",
+   "name": "blocks.30.attn.proj",
+   "proxy": 0.01141955215043574,
+   "gain_pred": 3.896262958054692e-06,
+   "extra_mb": 6.125,
+   "gain_per_mb": 6.361245645803579e-07
+  },
+  {
+   "layer": 11,
+   "matrix": "down",
+   "name": "blocks.11.mlp.2",
+   "proxy": 0.21234489102861942,
+   "gain_pred": 7.893719878916918e-06,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 4.811410211911264e-07
+  },
+  {
+   "layer": 33,
+   "matrix": "qkv",
+   "name": "blocks.33.attn.qkv",
+   "proxy": 0.16146342796812432,
+   "gain_pred": 7.267227011034396e-06,
+   "extra_mb": 18.375,
+   "gain_per_mb": 3.9549534753928684e-07
+  },
+  {
+   "layer": 32,
+   "matrix": "qkv",
+   "name": "blocks.32.attn.qkv",
+   "proxy": 0.1456496595251334,
+   "gain_pred": 6.555472983380315e-06,
+   "extra_mb": 18.375,
+   "gain_per_mb": 3.5676043446967703e-07
+  },
+  {
+   "layer": 24,
+   "matrix": "down",
+   "name": "blocks.24.mlp.2",
+   "proxy": 0.1531714681304986,
+   "gain_pred": 5.694004018686972e-06,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 3.4706310209139635e-07
+  },
+  {
+   "layer": 25,
+   "matrix": "down",
+   "name": "blocks.25.mlp.2",
+   "proxy": 0.15023203043559732,
+   "gain_pred": 5.584733210933219e-06,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 3.404027861902152e-07
+  },
+  {
+   "layer": 24,
+   "matrix": "up",
+   "name": "blocks.24.mlp.0",
+   "proxy": 0.14301284885591684,
+   "gain_pred": 1.0943598907840344e-05,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 3.3351920481037236e-07
+  },
+  {
+   "layer": 29,
+   "matrix": "proj",
+   "name": "blocks.29.attn.proj",
+   "proxy": 0.005622259409898197,
+   "gain_pred": 1.9182714690369807e-06,
+   "extra_mb": 6.125,
+   "gain_per_mb": 3.1318717861828254e-07
+  },
+  {
+   "layer": 12,
+   "matrix": "down",
+   "name": "blocks.12.mlp.2",
+   "proxy": 0.13482816931474423,
+   "gain_pred": 5.012109286935135e-06,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 3.0549999463223683e-07
+  },
+  {
+   "layer": 33,
+   "matrix": "down",
+   "name": "blocks.33.mlp.2",
+   "proxy": 0.12647627524794267,
+   "gain_pred": 4.701635548187004e-06,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 2.8657588103235073e-07
+  },
+  {
+   "layer": 25,
+   "matrix": "up",
+   "name": "blocks.25.mlp.0",
+   "proxy": 0.10268252387974355,
+   "gain_pred": 7.85745032823434e-06,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 2.394651528604751e-07
+  },
+  {
+   "layer": 28,
+   "matrix": "proj",
+   "name": "blocks.28.attn.proj",
+   "proxy": 0.00402392299224999,
+   "gain_pred": 1.372931433232256e-06,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.241520707317969e-07
+  },
+  {
+   "layer": 27,
+   "matrix": "proj",
+   "name": "blocks.27.attn.proj",
+   "proxy": 0.003983752366810291,
+   "gain_pred": 1.3592255262193776e-06,
+   "extra_mb": 6.125,
+   "gain_per_mb": 2.2191437162765349e-07
+  },
+  {
+   "layer": 31,
+   "matrix": "qkv",
+   "name": "blocks.31.attn.qkv",
+   "proxy": 0.08303704909645955,
+   "gain_pred": 3.7373731853972e-06,
+   "extra_mb": 18.375,
+   "gain_per_mb": 2.0339445906923539e-07
+  },
+  {
+   "layer": 32,
+   "matrix": "down",
+   "name": "blocks.32.mlp.2",
+   "proxy": 0.07919075620234634,
+   "gain_pred": 2.943841235985628e-06,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 1.79434132479124e-07
+  },
+  {
+   "layer": 26,
+   "matrix": "proj",
+   "name": "blocks.26.attn.proj",
+   "proxy": 0.0030962928866111977,
+   "gain_pred": 1.0564312087257396e-06,
+   "extra_mb": 6.125,
+   "gain_per_mb": 1.7247856468991667e-07
+  },
+  {
+   "layer": 30,
+   "matrix": "qkv",
+   "name": "blocks.30.attn.qkv",
+   "proxy": 0.06597713236856419,
+   "gain_pred": 2.96953189024376e-06,
+   "extra_mb": 18.375,
+   "gain_per_mb": 1.616071777003407e-07
+  },
+  {
+   "layer": 31,
+   "matrix": "down",
+   "name": "blocks.31.mlp.2",
+   "proxy": 0.03567778426386198,
+   "gain_pred": 1.3262877835916425e-06,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 8.084039823796678e-08
+  },
+  {
+   "layer": 29,
+   "matrix": "qkv",
+   "name": "blocks.29.attn.qkv",
+   "proxy": 0.027780146289488133,
+   "gain_pred": 1.250342768179743e-06,
+   "extra_mb": 18.375,
+   "gain_per_mb": 6.8045864934952e-08
+  },
+  {
+   "layer": 28,
+   "matrix": "qkv",
+   "name": "blocks.28.attn.qkv",
+   "proxy": 0.023219606338017017,
+   "gain_pred": 1.0450796969239086e-06,
+   "extra_mb": 18.375,
+   "gain_per_mb": 5.687508554687938e-08
+  },
+  {
+   "layer": 30,
+   "matrix": "down",
+   "name": "blocks.30.mlp.2",
+   "proxy": 0.024360597028330457,
+   "gain_pred": 9.055820843784713e-07,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 5.5197384190687774e-08
+  },
+  {
+   "layer": 27,
+   "matrix": "qkv",
+   "name": "blocks.27.attn.qkv",
+   "proxy": 0.021402611999354268,
+   "gain_pred": 9.632995037062018e-07,
+   "extra_mb": 18.375,
+   "gain_per_mb": 5.242446278673207e-08
+  },
+  {
+   "layer": 26,
+   "matrix": "qkv",
+   "name": "blocks.26.attn.qkv",
+   "proxy": 0.017281942373031815,
+   "gain_pred": 7.778343368334201e-07,
+   "extra_mb": 18.375,
+   "gain_per_mb": 4.233112037188681e-08
+  },
+  {
+   "layer": 33,
+   "matrix": "up",
+   "name": "blocks.33.mlp.0",
+   "proxy": 0.01487277572159501,
+   "gain_pred": 1.138091391406246e-06,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 3.4684690023809404e-08
+  },
+  {
+   "layer": 29,
+   "matrix": "down",
+   "name": "blocks.29.mlp.2",
+   "proxy": 0.01472720097815594,
+   "gain_pred": 5.474697251199981e-07,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 3.336958324540941e-08
+  },
+  {
+   "layer": 32,
+   "matrix": "up",
+   "name": "blocks.32.mlp.0",
+   "proxy": 0.013691353891759999,
+   "gain_pred": 1.0476868805520713e-06,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 3.1929504931110744e-08
+  },
+  {
+   "layer": 28,
+   "matrix": "down",
+   "name": "blocks.28.mlp.2",
+   "proxy": 0.010795940823384406,
+   "gain_pred": 4.0132885833205364e-07,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 2.446194946023946e-08
+  },
+  {
+   "layer": 31,
+   "matrix": "up",
+   "name": "blocks.31.mlp.0",
+   "proxy": 0.009604665882113061,
+   "gain_pred": 7.34966206872504e-07,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 2.2398970114209646e-08
+  },
+  {
+   "layer": 27,
+   "matrix": "down",
+   "name": "blocks.27.mlp.2",
+   "proxy": 0.008262376533548941,
+   "gain_pred": 3.071460093719966e-07,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 1.8721280571245507e-08
+  },
+  {
+   "layer": 30,
+   "matrix": "up",
+   "name": "blocks.30.mlp.0",
+   "proxy": 0.006243659598286785,
+   "gain_pred": 4.777759964041946e-07,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.456079227136593e-08
+  },
+  {
+   "layer": 26,
+   "matrix": "down",
+   "name": "blocks.26.mlp.2",
+   "proxy": 0.005235876974723224,
+   "gain_pred": 1.94638759419767e-07,
+   "extra_mb": 16.40625,
+   "gain_per_mb": 1.1863695812252464e-08
+  },
+  {
+   "layer": 29,
+   "matrix": "up",
+   "name": "blocks.29.mlp.0",
+   "proxy": 0.005077246145563606,
+   "gain_pred": 3.885199534022685e-07,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.1840608103688184e-08
+  },
+  {
+   "layer": 27,
+   "matrix": "up",
+   "name": "blocks.27.mlp.0",
+   "proxy": 0.004684836189628876,
+   "gain_pred": 3.584920419275485e-07,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.092547175398243e-08
+  },
+  {
+   "layer": 28,
+   "matrix": "up",
+   "name": "blocks.28.mlp.0",
+   "proxy": 0.004519391066106722,
+   "gain_pred": 3.458318852523348e-07,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 1.0539638407690203e-08
+  },
+  {
+   "layer": 26,
+   "matrix": "up",
+   "name": "blocks.26.mlp.0",
+   "proxy": 0.003860172903724525,
+   "gain_pred": 2.953873327552194e-07,
+   "extra_mb": 32.8125,
+   "gain_per_mb": 9.002280617301925e-09
+  }
+ ],
+ "recipes": {
+  "0.5gb": {
+   "extra_mb": 509.6875,
+   "predicted_score": 1.9737026664755344,
+   "recipe": {
+    "blocks.0.mlp.2": 8,
+    "blocks.0.attn.proj": 8,
+    "blocks.0.attn.qkv": 8,
+    "blocks.0.mlp.0": 8,
+    "blocks.1.attn.proj": 8,
+    "blocks.1.attn.qkv": 8,
+    "blocks.1.mlp.0": 8,
+    "blocks.2.mlp.2": 8,
+    "blocks.2.attn.qkv": 8,
+    "blocks.2.mlp.0": 8,
+    "blocks.3.mlp.2": 8,
+    "blocks.3.attn.proj": 8,
+    "blocks.3.attn.qkv": 8,
+    "blocks.3.mlp.0": 8,
+    "blocks.4.mlp.2": 8,
+    "blocks.4.attn.qkv": 8,
+    "blocks.4.mlp.0": 8,
+    "blocks.5.mlp.2": 8,
+    "blocks.5.attn.proj": 8,
+    "blocks.5.attn.qkv": 8,
+    "blocks.5.mlp.0": 8,
+    "blocks.7.attn.proj": 8,
+    "blocks.8.attn.proj": 8,
+    "blocks.9.attn.proj": 8,
+    "blocks.10.attn.proj": 8,
+    "blocks.14.attn.proj": 8,
+    "blocks.15.attn.proj": 8,
+    "blocks.16.attn.proj": 8,
+    "blocks.17.attn.proj": 8,
+    "blocks.18.attn.proj": 8,
+    "blocks.19.attn.proj": 8,
+    "blocks.20.attn.proj": 8,
+    "blocks.21.attn.proj": 8,
+    "blocks.22.mlp.2": 8,
+    "blocks.22.attn.proj": 8
+   }
+  },
+  "1gb": {
+   "extra_mb": 1023.53125,
+   "predicted_score": 1.9771742721307495,
+   "recipe": {
+    "blocks.0.mlp.2": 8,
+    "blocks.0.attn.proj": 8,
+    "blocks.0.attn.qkv": 8,
+    "blocks.0.mlp.0": 8,
+    "blocks.1.mlp.2": 8,
+    "blocks.1.attn.proj": 8,
+    "blocks.1.attn.qkv": 8,
+    "blocks.1.mlp.0": 8,
+    "blocks.2.mlp.2": 8,
+    "blocks.2.attn.proj": 8,
+    "blocks.2.attn.qkv": 8,
+    "blocks.2.mlp.0": 8,
+    "blocks.3.mlp.2": 8,
+    "blocks.3.attn.proj": 8,
+    "blocks.3.attn.qkv": 8,
+    "blocks.3.mlp.0": 8,
+    "blocks.4.mlp.2": 8,
+    "blocks.4.attn.proj": 8,
+    "blocks.4.attn.qkv": 8,
+    "blocks.4.mlp.0": 8,
+    "blocks.5.mlp.2": 8,
+    "blocks.5.attn.proj": 8,
+    "blocks.5.attn.qkv": 8,
+    "blocks.5.mlp.0": 8,
+    "blocks.6.attn.proj": 8,
+    "blocks.6.mlp.0": 8,
+    "blocks.7.attn.proj": 8,
+    "blocks.7.mlp.0": 8,
+    "blocks.8.mlp.2": 8,
+    "blocks.8.attn.proj": 8,
+    "blocks.8.attn.qkv": 8,
+    "blocks.8.mlp.0": 8,
+    "blocks.9.mlp.2": 8,
+    "blocks.9.attn.proj": 8,
+    "blocks.9.attn.qkv": 8,
+    "blocks.9.mlp.0": 8,
+    "blocks.10.mlp.2": 8,
+    "blocks.10.attn.proj": 8,
+    "blocks.10.attn.qkv": 8,
+    "blocks.10.mlp.0": 8,
+    "blocks.12.attn.proj": 8,
+    "blocks.12.attn.qkv": 8,
+    "blocks.13.mlp.2": 8,
+    "blocks.13.attn.proj": 8,
+    "blocks.13.mlp.0": 8,
+    "blocks.14.attn.proj": 8,
+    "blocks.14.attn.qkv": 8,
+    "blocks.15.attn.proj": 8,
+    "blocks.15.attn.qkv": 8,
+    "blocks.16.attn.proj": 8,
+    "blocks.17.attn.proj": 8,
+    "blocks.17.attn.qkv": 8,
+    "blocks.18.attn.proj": 8,
+    "blocks.18.attn.qkv": 8,
+    "blocks.19.attn.proj": 8,
+    "blocks.20.attn.proj": 8,
+    "blocks.21.attn.proj": 8,
+    "blocks.22.mlp.2": 8,
+    "blocks.22.attn.proj": 8,
+    "blocks.22.attn.qkv": 8,
+    "blocks.22.mlp.0": 8,
+    "blocks.25.attn.proj": 8
+   }
+  }
+ }
+}

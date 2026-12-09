@@ -1,0 +1,1268 @@
+{
+ "messages": [
+  {
+   "role": "user",
+   "content": "Summarize the causes of the French Revolution in one paragraph."
+  }
+ ],
+ "prompt_ids": [
+  151644,
+  872,
+  198,
+  9190,
+  5612,
+  551,
+  279,
+  11137,
+  315,
+  279,
+  8585,
+  22126,
+  304,
+  825,
+  14311,
+  13,
+  151645,
+  198,
+  151644,
+  77091,
+  198
+ ],
+ "pad": 107,
+ "settings": {
+  "steps": 32,
+  "stable_stop": 4,
+  "seed": 1973,
+  "temperature": 0.3,
+  "top_p": 0.9,
+  "max_new_tokens": 256
+ },
+ "noise": [
+  {
+   "block": 0,
+   "step": -1,
+   "kind": "init",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 0,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 0,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 1,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 1,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 2,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 2,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 3,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 3,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 4,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 4,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 5,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 5,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 6,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 6,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 7,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 7,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 8,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 8,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 9,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 9,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 10,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 10,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 11,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 11,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 12,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 12,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 13,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 13,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 14,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 14,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 15,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 15,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 16,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 16,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 17,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 17,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 18,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 18,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 19,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 19,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 20,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 20,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 21,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 21,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 22,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 22,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 23,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 23,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 24,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 24,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 25,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 25,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 26,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 26,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 27,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 27,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 28,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 28,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 29,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 29,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 30,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 30,
+   "kind": "arrival",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  },
+  {
+   "block": 0,
+   "step": 31,
+   "kind": "backtrack",
+   "shape": [
+    1,
+    128,
+    3584
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "block": 0,
+   "step": 0,
+   "sigma": 1.0,
+   "t_next": 0.9690625071525574,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 1,
+   "sigma": 0.9738481640815735,
+   "t_next": 0.9381250143051147,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 2,
+   "sigma": 0.947696328163147,
+   "t_next": 0.9071875214576721,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 3,
+   "sigma": 0.9215444326400757,
+   "t_next": 0.8762500286102295,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 4,
+   "sigma": 0.895392656326294,
+   "t_next": 0.8453124761581421,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 5,
+   "sigma": 0.8692407011985779,
+   "t_next": 0.8143749833106995,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 6,
+   "sigma": 0.8430888652801514,
+   "t_next": 0.7834374904632568,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 7,
+   "sigma": 0.8169369697570801,
+   "t_next": 0.7524999976158142,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 8,
+   "sigma": 0.7907851338386536,
+   "t_next": 0.7215625047683716,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 9,
+   "sigma": 0.764633297920227,
+   "t_next": 0.690625011920929,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 10,
+   "sigma": 0.7384814620018005,
+   "t_next": 0.6596875190734863,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 11,
+   "sigma": 0.7123296856880188,
+   "t_next": 0.6287499666213989,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 12,
+   "sigma": 0.686177670955658,
+   "t_next": 0.5978124737739563,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 13,
+   "sigma": 0.6600258350372314,
+   "t_next": 0.5668749809265137,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 14,
+   "sigma": 0.6338739991188049,
+   "t_next": 0.535937488079071,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 15,
+   "sigma": 0.6077221632003784,
+   "t_next": 0.5049999952316284,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 16,
+   "sigma": 0.5815702676773071,
+   "t_next": 0.4740625023841858,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 17,
+   "sigma": 0.5554184317588806,
+   "t_next": 0.44312500953674316,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 18,
+   "sigma": 0.5292665958404541,
+   "t_next": 0.41218751668930054,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 19,
+   "sigma": 0.5031148195266724,
+   "t_next": 0.3812499940395355,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 20,
+   "sigma": 0.4769628643989563,
+   "t_next": 0.3503125011920929,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 21,
+   "sigma": 0.4508109986782074,
+   "t_next": 0.31937500834465027,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 22,
+   "sigma": 0.4246591627597809,
+   "t_next": 0.28843751549720764,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 23,
+   "sigma": 0.39850741624832153,
+   "t_next": 0.2574999928474426,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 24,
+   "sigma": 0.3723554313182831,
+   "t_next": 0.2265625,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 25,
+   "sigma": 0.34620359539985657,
+   "t_next": 0.19562500715255737,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 26,
+   "sigma": 0.32005178928375244,
+   "t_next": 0.16468749940395355,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 27,
+   "sigma": 0.29389986395835876,
+   "t_next": 0.13375000655651093,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 28,
+   "sigma": 0.267748087644577,
+   "t_next": 0.1028124988079071,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 29,
+   "sigma": 0.24159619212150574,
+   "t_next": 0.07187499850988388,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 30,
+   "sigma": 0.21544434130191803,
+   "t_next": 0.04093749821186066,
+   "positions": [
+    128,
+    256
+   ]
+  },
+  {
+   "block": 0,
+   "step": 31,
+   "sigma": 0.18929247558116913,
+   "t_next": 0.009999999776482582,
+   "positions": [
+    128,
+    256
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "ids": [
+    785,
+    8585,
+    22126,
+    572,
+    8881,
+    553,
+    264,
+    10601,
+    315,
+    3590,
+    31205,
+    11,
+    6955,
+    66550,
+    11,
+    323,
+    23782,
+    90122,
+    448,
+    279,
+    8585,
+    86049,
+    11,
+    7945,
+    279,
+    65849,
+    1948,
+    279,
+    46261,
+    82975,
+    323,
+    279,
+    20861,
+    24443,
+    11,
+    279,
+    4185,
+    7042,
+    12880,
+    1550,
+    13125,
+    11,
+    3607,
+    66176,
+    11,
+    323,
+    6955,
+    66550,
+    11,
+    91441,
+    553,
+    25800,
+    1075,
+    279,
+    29948,
+    22315,
+    6,
+    5004,
+    323,
+    10951,
+    5313,
+    11636,
+    22305,
+    287,
+    279,
+    8585,
+    78253,
+    11,
+    1393,
+    279,
+    8865,
+    315,
+    91831,
+    6708,
+    22136,
+    30120,
+    11,
+    21777,
+    11,
+    323,
+    3842,
+    3188,
+    58361,
+    4948,
+    323,
+    3590,
+    58222,
+    11,
+    6388,
+    311,
+    279,
+    7479,
+    369,
+    29091,
+    2297,
+    13,
+    151645,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643,
+    151643
+   ],
+   "nfe": 32
+  }
+ ],
+ "nfe_per_block": 32.0,
+ "reply_ids": [
+  785,
+  8585,
+  22126,
+  572,
+  8881,
+  553,
+  264,
+  10601,
+  315,
+  3590,
+  31205,
+  11,
+  6955,
+  66550,
+  11,
+  323,
+  23782,
+  90122,
+  448,
+  279,
+  8585,
+  86049,
+  11,
+  7945,
+  279,
+  65849,
+  1948,
+  279,
+  46261,
+  82975,
+  323,
+  279,
+  20861,
+  24443,
+  11,
+  279,
+  4185,
+  7042,
+  12880,
+  1550,
+  13125,
+  11,
+  3607,
+  66176,
+  11,
+  323,
+  6955,
+  66550,
+  11,
+  91441,
+  553,
+  25800,
+  1075,
+  279,
+  29948,
+  22315,
+  6,
+  5004,
+  323,
+  10951,
+  5313,
+  11636,
+  22305,
+  287,
+  279,
+  8585,
+  78253,
+  11,
+  1393,
+  279,
+  8865,
+  315,
+  91831,
+  6708,
+  22136,
+  30120,
+  11,
+  21777,
+  11,
+  323,
+  3842,
+  3188,
+  58361,
+  4948,
+  323,
+  3590,
+  58222,
+  11,
+  6388,
+  311,
+  279,
+  7479,
+  369,
+  29091,
+  2297,
+  13
+ ],
+ "text": "The French Revolution was caused by a combination of social inequality, economic hardship, and widespread discontent with the French monarchy, particularly the disparity between the privileged estates and the Third Estate, the common population facing high taxes, food shortages, and economic hardship, exacerbated by conflicts like the Seven Years' War and massive national debt burdening the French treasury, while the spread of Enlightenment ideas promoting liberty, equality, and individual rights fueled political and social unrest, leading to the demand for revolutionary change.",
+ "hidden_clean_positions": [
+  107,
+  108,
+  109,
+  110,
+  111,
+  112,
+  113,
+  114,
+  115,
+  116,
+  117,
+  118,
+  119,
+  120,
+  121,
+  122,
+  123,
+  124,
+  125,
+  126,
+  127
+ ],
+ "timing": {
+  "wall_s": 66.10598571300034,
+  "forwards": 33,
+  "s_per_forward_median": 1.0655888349992892,
+  "peak_vram_gib": 4.05712890625
+ }
+}

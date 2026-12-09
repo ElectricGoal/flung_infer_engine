@@ -1,0 +1,1770 @@
+[
+ {
+  "layer": 0,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 14.67625904083252,
+  "absmax": 7.96875,
+  "top_channels": [
+   2280,
+   2923,
+   1386,
+   1985
+  ],
+  "a8_rel_mse": 0.0008609109420583329
+ },
+ {
+  "layer": 0,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 40.06049346923828,
+  "absmax": 21.94967269897461,
+  "top_channels": [
+   2188,
+   1888,
+   2473,
+   2867
+  ],
+  "a8_rel_mse": 0.0010807716647501695
+ },
+ {
+  "layer": 0,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 29.98930549621582,
+  "absmax": 9.869634628295898,
+  "top_channels": [
+   1888,
+   710,
+   2677,
+   2589
+  ],
+  "a8_rel_mse": 0.0013303556267849424
+ },
+ {
+  "layer": 0,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 63.56756591796875,
+  "absmax": 36.75,
+  "top_channels": [
+   1730,
+   3297,
+   1450,
+   1311
+  ],
+  "a8_rel_mse": 0.011690874076025053
+ },
+ {
+  "layer": 1,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 17.937219619750977,
+  "absmax": 7.8125,
+  "top_channels": [
+   355,
+   335,
+   1642,
+   1658
+  ],
+  "a8_rel_mse": 0.0008583689711733975
+ },
+ {
+  "layer": 1,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 127.67693328857422,
+  "absmax": 60.34487533569336,
+  "top_channels": [
+   502,
+   3123,
+   3315,
+   1713
+  ],
+  "a8_rel_mse": 0.00402864346026697
+ },
+ {
+  "layer": 1,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 88.95448303222656,
+  "absmax": 24.23311424255371,
+  "top_channels": [
+   3368,
+   1967,
+   1888,
+   2821
+  ],
+  "a8_rel_mse": 0.002811987672678449
+ },
+ {
+  "layer": 1,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 85.67742156982422,
+  "absmax": 41.5,
+  "top_channels": [
+   5141,
+   1962,
+   5830,
+   3741
+  ],
+  "a8_rel_mse": 0.009837257633493706
+ },
+ {
+  "layer": 2,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 16.984615325927734,
+  "absmax": 6.46875,
+  "top_channels": [
+   2212,
+   2225,
+   2239,
+   2237
+  ],
+  "a8_rel_mse": 0.0007152424553747882
+ },
+ {
+  "layer": 2,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 186.065185546875,
+  "absmax": 93.22052001953125,
+  "top_channels": [
+   1382,
+   1288,
+   1713,
+   2033
+  ],
+  "a8_rel_mse": 0.002741167385300452
+ },
+ {
+  "layer": 2,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 66.40802001953125,
+  "absmax": 17.21873664855957,
+  "top_channels": [
+   3034,
+   3085,
+   2464,
+   2179
+  ],
+  "a8_rel_mse": 0.001200372628359632
+ },
+ {
+  "layer": 2,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 21.59562873840332,
+  "absmax": 61.75,
+  "top_channels": [
+   3693,
+   318,
+   7975,
+   8913
+  ],
+  "a8_rel_mse": 0.008310283788225868
+ },
+ {
+  "layer": 3,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 8.204081535339355,
+  "absmax": 6.28125,
+  "top_channels": [
+   1136,
+   1115,
+   1116,
+   3048
+  ],
+  "a8_rel_mse": 0.0005767882738093084
+ },
+ {
+  "layer": 3,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 96.56095123291016,
+  "absmax": 37.51626968383789,
+  "top_channels": [
+   3123,
+   1382,
+   502,
+   3034
+  ],
+  "a8_rel_mse": 0.004097473765300078
+ },
+ {
+  "layer": 3,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 28.66591453552246,
+  "absmax": 28.46417236328125,
+  "top_channels": [
+   1997,
+   69,
+   2387,
+   297
+  ],
+  "a8_rel_mse": 0.0026047673520886087
+ },
+ {
+  "layer": 3,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 32.0,
+  "absmax": 134.0,
+  "top_channels": [
+   9401,
+   8833,
+   2792,
+   7521
+  ],
+  "a8_rel_mse": 0.011398070491850376
+ },
+ {
+  "layer": 4,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 9.962264060974121,
+  "absmax": 8.25,
+  "top_channels": [
+   9,
+   35,
+   61,
+   2932
+  ],
+  "a8_rel_mse": 0.0004928639232689006
+ },
+ {
+  "layer": 4,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 127.01097106933594,
+  "absmax": 65.95509338378906,
+  "top_channels": [
+   1382,
+   3123,
+   502,
+   202
+  ],
+  "a8_rel_mse": 0.002984231295572086
+ },
+ {
+  "layer": 4,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 17.1478271484375,
+  "absmax": 36.834991455078125,
+  "top_channels": [
+   69,
+   2387,
+   1036,
+   2589
+  ],
+  "a8_rel_mse": 0.0013050783362070267
+ },
+ {
+  "layer": 4,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 124.47706604003906,
+  "absmax": 212.0,
+  "top_channels": [
+   4448,
+   1271,
+   1439,
+   9138
+  ],
+  "a8_rel_mse": 0.005278452278368853
+ },
+ {
+  "layer": 5,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 13.019607543945312,
+  "absmax": 20.75,
+  "top_channels": [
+   1282,
+   1292,
+   1333,
+   1317
+  ],
+  "a8_rel_mse": 0.0006577793868597258
+ },
+ {
+  "layer": 5,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 101.48512268066406,
+  "absmax": 98.67340087890625,
+  "top_channels": [
+   1382,
+   1079,
+   3123,
+   502
+  ],
+  "a8_rel_mse": 0.0029187311460687356
+ },
+ {
+  "layer": 5,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 41.51823043823242,
+  "absmax": 63.402679443359375,
+  "top_channels": [
+   1382,
+   202,
+   1079,
+   3456
+  ],
+  "a8_rel_mse": 0.0021892463132231073
+ },
+ {
+  "layer": 5,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 107.65563201904297,
+  "absmax": 254.0,
+  "top_channels": [
+   2166,
+   9163,
+   8362,
+   9408
+  ],
+  "a8_rel_mse": 0.009465713434937325
+ },
+ {
+  "layer": 6,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.107382774353027,
+  "absmax": 9.5625,
+  "top_channels": [
+   660,
+   2590,
+   2622,
+   392
+  ],
+  "a8_rel_mse": 0.000437127566494217
+ },
+ {
+  "layer": 6,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 23.44012451171875,
+  "absmax": 28.412538528442383,
+  "top_channels": [
+   3123,
+   502,
+   2033,
+   3076
+  ],
+  "a8_rel_mse": 0.00154896439793943
+ },
+ {
+  "layer": 6,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 7.1705851554870605,
+  "absmax": 13.774703979492188,
+  "top_channels": [
+   1997,
+   3378,
+   3446,
+   3310
+  ],
+  "a8_rel_mse": 0.0008762020628306676
+ },
+ {
+  "layer": 6,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 69.12000274658203,
+  "absmax": 162.0,
+  "top_channels": [
+   865,
+   5118,
+   2039,
+   4523
+  ],
+  "a8_rel_mse": 0.013086829334497452
+ },
+ {
+  "layer": 7,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 5.860465049743652,
+  "absmax": 11.8125,
+  "top_channels": [
+   51,
+   812,
+   18,
+   952
+  ],
+  "a8_rel_mse": 0.000362568848438307
+ },
+ {
+  "layer": 7,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 31.86707305908203,
+  "absmax": 38.229217529296875,
+  "top_channels": [
+   3123,
+   3076,
+   1175,
+   928
+  ],
+  "a8_rel_mse": 0.0029355801790106025
+ },
+ {
+  "layer": 7,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 11.59656810760498,
+  "absmax": 23.862791061401367,
+  "top_channels": [
+   202,
+   1997,
+   3378,
+   1079
+  ],
+  "a8_rel_mse": 0.002278444759378379
+ },
+ {
+  "layer": 7,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 35.25133514404297,
+  "absmax": 103.0,
+  "top_channels": [
+   3942,
+   8201,
+   1638,
+   3764
+  ],
+  "a8_rel_mse": 0.011912296441468325
+ },
+ {
+  "layer": 8,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.654545307159424,
+  "absmax": 12.0,
+  "top_channels": [
+   663,
+   1810,
+   271,
+   619
+  ],
+  "a8_rel_mse": 0.0004940349635117772
+ },
+ {
+  "layer": 8,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 18.53276824951172,
+  "absmax": 33.400020599365234,
+  "top_channels": [
+   3123,
+   1182,
+   2733,
+   2218
+  ],
+  "a8_rel_mse": 0.0014718665201640265
+ },
+ {
+  "layer": 8,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 12.2476167678833,
+  "absmax": 25.450300216674805,
+  "top_channels": [
+   1997,
+   3446,
+   733,
+   3571
+  ],
+  "a8_rel_mse": 0.002604563149030913
+ },
+ {
+  "layer": 8,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 47.12727355957031,
+  "absmax": 162.0,
+  "top_channels": [
+   5940,
+   3523,
+   8506,
+   2899
+  ],
+  "a8_rel_mse": 0.01200257758186622
+ },
+ {
+  "layer": 9,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.054054260253906,
+  "absmax": 9.375,
+  "top_channels": [
+   3100,
+   3088,
+   2365,
+   2356
+  ],
+  "a8_rel_mse": 0.00027704486274160445
+ },
+ {
+  "layer": 9,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 23.588817596435547,
+  "absmax": 25.57295036315918,
+  "top_channels": [
+   3123,
+   502,
+   3395,
+   202
+  ],
+  "a8_rel_mse": 0.0011821096202104607
+ },
+ {
+  "layer": 9,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 13.780901908874512,
+  "absmax": 25.391469955444336,
+  "top_channels": [
+   1997,
+   1546,
+   1382,
+   202
+  ],
+  "a8_rel_mse": 0.002148909716528248
+ },
+ {
+  "layer": 9,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 34.77333450317383,
+  "absmax": 163.0,
+  "top_channels": [
+   6770,
+   5852,
+   8314,
+   6033
+  ],
+  "a8_rel_mse": 0.00960530268705704
+ },
+ {
+  "layer": 10,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.074766159057617,
+  "absmax": 13.625,
+  "top_channels": [
+   767,
+   934,
+   431,
+   3515
+  ],
+  "a8_rel_mse": 0.0003031985437370498
+ },
+ {
+  "layer": 10,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 9.625972747802734,
+  "absmax": 25.683774948120117,
+  "top_channels": [
+   3123,
+   2136,
+   1997,
+   2607
+  ],
+  "a8_rel_mse": 0.0007483010545415295
+ },
+ {
+  "layer": 10,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 19.322643280029297,
+  "absmax": 46.17481231689453,
+  "top_channels": [
+   1997,
+   3446,
+   1546,
+   202
+  ],
+  "a8_rel_mse": 0.004954289623790167
+ },
+ {
+  "layer": 10,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 42.83464431762695,
+  "absmax": 170.0,
+  "top_channels": [
+   283,
+   1364,
+   8458,
+   4893
+  ],
+  "a8_rel_mse": 0.010912474752827124
+ },
+ {
+  "layer": 11,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 14.704453468322754,
+  "absmax": 14.1875,
+  "top_channels": [
+   1843,
+   3176,
+   3165,
+   1796
+  ],
+  "a8_rel_mse": 0.0007402569542384961
+ },
+ {
+  "layer": 11,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 67.6178970336914,
+  "absmax": 55.10603332519531,
+  "top_channels": [
+   2033,
+   771,
+   1747,
+   1288
+  ],
+  "a8_rel_mse": 0.002817350355061618
+ },
+ {
+  "layer": 11,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 9.697975158691406,
+  "absmax": 17.32863426208496,
+  "top_channels": [
+   1546,
+   787,
+   562,
+   886
+  ],
+  "a8_rel_mse": 0.002235297044866126
+ },
+ {
+  "layer": 11,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 37.69325256347656,
+  "absmax": 96.0,
+  "top_channels": [
+   8838,
+   8425,
+   868,
+   9354
+  ],
+  "a8_rel_mse": 0.005218824223530563
+ },
+ {
+  "layer": 12,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 5.384615421295166,
+  "absmax": 10.9375,
+  "top_channels": [
+   3452,
+   2031,
+   2962,
+   1151
+  ],
+  "a8_rel_mse": 0.0005467309013263068
+ },
+ {
+  "layer": 12,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 6.482006072998047,
+  "absmax": 19.59546661376953,
+  "top_channels": [
+   1546,
+   2136,
+   2607,
+   2733
+  ],
+  "a8_rel_mse": 0.0008849521612071178
+ },
+ {
+  "layer": 12,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 17.213342666625977,
+  "absmax": 42.78528594970703,
+  "top_channels": [
+   886,
+   369,
+   1747,
+   270
+  ],
+  "a8_rel_mse": 0.0028032901040701704
+ },
+ {
+  "layer": 12,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 44.68965530395508,
+  "absmax": 121.5,
+  "top_channels": [
+   359,
+   6372,
+   8814,
+   4808
+  ],
+  "a8_rel_mse": 0.007595561444759369
+ },
+ {
+  "layer": 13,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.450331211090088,
+  "absmax": 10.5,
+  "top_channels": [
+   1744,
+   1960,
+   1962,
+   904
+  ],
+  "a8_rel_mse": 0.0003317056768785485
+ },
+ {
+  "layer": 13,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 50.49972152709961,
+  "absmax": 37.73027801513672,
+  "top_channels": [
+   502,
+   771,
+   202,
+   787
+  ],
+  "a8_rel_mse": 0.0018561786696822805
+ },
+ {
+  "layer": 13,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 8.49461841583252,
+  "absmax": 24.659168243408203,
+  "top_channels": [
+   886,
+   733,
+   1382,
+   3315
+  ],
+  "a8_rel_mse": 0.0009559585384770551
+ },
+ {
+  "layer": 13,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 39.06827163696289,
+  "absmax": 152.0,
+  "top_channels": [
+   1847,
+   6151,
+   1151,
+   8793
+  ],
+  "a8_rel_mse": 0.01043678837066347
+ },
+ {
+  "layer": 14,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 3.3631839752197266,
+  "absmax": 10.5625,
+  "top_channels": [
+   1576,
+   3292,
+   650,
+   2616
+  ],
+  "a8_rel_mse": 0.00036779176496731287
+ },
+ {
+  "layer": 14,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 13.99069881439209,
+  "absmax": 27.50985336303711,
+  "top_channels": [
+   2033,
+   2733,
+   985,
+   2313
+  ],
+  "a8_rel_mse": 0.001226388706444678
+ },
+ {
+  "layer": 14,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 6.083256244659424,
+  "absmax": 12.969806671142578,
+  "top_channels": [
+   3315,
+   1546,
+   1668,
+   3096
+  ],
+  "a8_rel_mse": 0.00074347770053216
+ },
+ {
+  "layer": 14,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 38.06060791015625,
+  "absmax": 157.0,
+  "top_channels": [
+   3842,
+   6921,
+   7472,
+   3060
+  ],
+  "a8_rel_mse": 0.009286866523325443
+ },
+ {
+  "layer": 15,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.032258033752441,
+  "absmax": 15.625,
+  "top_channels": [
+   1606,
+   1625,
+   3567,
+   1657
+  ],
+  "a8_rel_mse": 0.00039648276288062334
+ },
+ {
+  "layer": 15,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 13.431777954101562,
+  "absmax": 38.11750793457031,
+  "top_channels": [
+   2033,
+   2315,
+   307,
+   3315
+  ],
+  "a8_rel_mse": 0.0010900328687222843
+ },
+ {
+  "layer": 15,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 11.93282413482666,
+  "absmax": 21.397083282470703,
+  "top_channels": [
+   3315,
+   2315,
+   1546,
+   1668
+  ],
+  "a8_rel_mse": 0.0012937302658842368
+ },
+ {
+  "layer": 15,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 20.930818557739258,
+  "absmax": 104.0,
+  "top_channels": [
+   3980,
+   6601,
+   4107,
+   7323
+  ],
+  "a8_rel_mse": 0.006604705937206745
+ },
+ {
+  "layer": 16,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 3.969465732574463,
+  "absmax": 16.25,
+  "top_channels": [
+   1565,
+   2544,
+   1054,
+   1436
+  ],
+  "a8_rel_mse": 0.00042394804768264294
+ },
+ {
+  "layer": 16,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 21.549394607543945,
+  "absmax": 61.52560806274414,
+  "top_channels": [
+   2315,
+   1668,
+   383,
+   2733
+  ],
+  "a8_rel_mse": 0.0012903995759023185
+ },
+ {
+  "layer": 16,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 8.385031700134277,
+  "absmax": 15.768409729003906,
+  "top_channels": [
+   3315,
+   633,
+   986,
+   3395
+  ],
+  "a8_rel_mse": 0.0007852086908480322
+ },
+ {
+  "layer": 16,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 23.77142906188965,
+  "absmax": 91.0,
+  "top_channels": [
+   6224,
+   8764,
+   5332,
+   7178
+  ],
+  "a8_rel_mse": 0.005849305116994815
+ },
+ {
+  "layer": 17,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 6.8300395011901855,
+  "absmax": 27.0,
+  "top_channels": [
+   1853,
+   1843,
+   1384,
+   505
+  ],
+  "a8_rel_mse": 0.0005862327710598369
+ },
+ {
+  "layer": 17,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 29.881853103637695,
+  "absmax": 87.90853881835938,
+  "top_channels": [
+   2315,
+   1668,
+   893,
+   2679
+  ],
+  "a8_rel_mse": 0.0014710087032819336
+ },
+ {
+  "layer": 17,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 7.477402687072754,
+  "absmax": 15.148193359375,
+  "top_channels": [
+   3315,
+   633,
+   986,
+   3395
+  ],
+  "a8_rel_mse": 0.0007419565226882696
+ },
+ {
+  "layer": 17,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 28.86713218688965,
+  "absmax": 129.0,
+  "top_channels": [
+   3105,
+   3689,
+   3526,
+   4878
+  ],
+  "a8_rel_mse": 0.005334308540279215
+ },
+ {
+  "layer": 18,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 9.93630599975586,
+  "absmax": 48.75,
+  "top_channels": [
+   1428,
+   1465,
+   1420,
+   1455
+  ],
+  "a8_rel_mse": 0.0004570664816790006
+ },
+ {
+  "layer": 18,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 12.534618377685547,
+  "absmax": 66.9819107055664,
+  "top_channels": [
+   2315,
+   2679,
+   893,
+   2733
+  ],
+  "a8_rel_mse": 0.0012283590410582044
+ },
+ {
+  "layer": 18,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 10.587617874145508,
+  "absmax": 23.06756591796875,
+  "top_channels": [
+   633,
+   3315,
+   2839,
+   733
+  ],
+  "a8_rel_mse": 0.0010157535858028991
+ },
+ {
+  "layer": 18,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 37.310638427734375,
+  "absmax": 137.0,
+  "top_channels": [
+   6083,
+   1445,
+   7253,
+   8095
+  ],
+  "a8_rel_mse": 0.005929815159602599
+ },
+ {
+  "layer": 19,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 3.555555582046509,
+  "absmax": 16.0,
+  "top_channels": [
+   1004,
+   2724,
+   1274,
+   604
+  ],
+  "a8_rel_mse": 0.00034544772246259856
+ },
+ {
+  "layer": 19,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 11.713254928588867,
+  "absmax": 45.005653381347656,
+  "top_channels": [
+   2315,
+   893,
+   2733,
+   2679
+  ],
+  "a8_rel_mse": 0.001259682096794925
+ },
+ {
+  "layer": 19,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 6.5923004150390625,
+  "absmax": 17.181015014648438,
+  "top_channels": [
+   1619,
+   3315,
+   2839,
+   733
+  ],
+  "a8_rel_mse": 0.000625537319468673
+ },
+ {
+  "layer": 19,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 28.71794891357422,
+  "absmax": 105.0,
+  "top_channels": [
+   2067,
+   6242,
+   8822,
+   5828
+  ],
+  "a8_rel_mse": 0.007247805934060703
+ },
+ {
+  "layer": 20,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 3.555555582046509,
+  "absmax": 19.0,
+  "top_channels": [
+   1779,
+   2685,
+   102,
+   2411
+  ],
+  "a8_rel_mse": 0.0003407499805854803
+ },
+ {
+  "layer": 20,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 13.076214790344238,
+  "absmax": 61.90901184082031,
+  "top_channels": [
+   1668,
+   2733,
+   2679,
+   2315
+  ],
+  "a8_rel_mse": 0.0013010162987153638
+ },
+ {
+  "layer": 20,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 7.2270941734313965,
+  "absmax": 20.451547622680664,
+  "top_channels": [
+   1619,
+   633,
+   2839,
+   3315
+  ],
+  "a8_rel_mse": 0.0006715524253774096
+ },
+ {
+  "layer": 20,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 30.455171585083008,
+  "absmax": 138.0,
+  "top_channels": [
+   7213,
+   3615,
+   6315,
+   6206
+  ],
+  "a8_rel_mse": 0.0072617300955409355
+ },
+ {
+  "layer": 21,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 3.8307693004608154,
+  "absmax": 15.5625,
+  "top_channels": [
+   129,
+   146,
+   177,
+   1678
+  ],
+  "a8_rel_mse": 0.00044762530755674976
+ },
+ {
+  "layer": 21,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 10.29661750793457,
+  "absmax": 40.50507354736328,
+  "top_channels": [
+   3201,
+   2733,
+   893,
+   2162
+  ],
+  "a8_rel_mse": 0.0012755273809571836
+ },
+ {
+  "layer": 21,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 8.529004096984863,
+  "absmax": 24.073501586914062,
+  "top_channels": [
+   633,
+   1619,
+   3315,
+   733
+  ],
+  "a8_rel_mse": 0.0008830615737348456
+ },
+ {
+  "layer": 21,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 23.17837905883789,
+  "absmax": 134.0,
+  "top_channels": [
+   5126,
+   5396,
+   4425,
+   8634
+  ],
+  "a8_rel_mse": 0.007501254747198386
+ },
+ {
+  "layer": 22,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.947977066040039,
+  "absmax": 26.75,
+  "top_channels": [
+   1643,
+   732,
+   1841,
+   2107
+  ],
+  "a8_rel_mse": 0.0004762209136970341
+ },
+ {
+  "layer": 22,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 10.380703926086426,
+  "absmax": 70.61888122558594,
+  "top_channels": [
+   1668,
+   2056,
+   2733,
+   893
+  ],
+  "a8_rel_mse": 0.0012022177477113225
+ },
+ {
+  "layer": 22,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 7.64183235168457,
+  "absmax": 38.94873809814453,
+  "top_channels": [
+   633,
+   2056,
+   1619,
+   3315
+  ],
+  "a8_rel_mse": 0.0010283736152235758
+ },
+ {
+  "layer": 22,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 181.4835662841797,
+  "absmax": 1208.0,
+  "top_channels": [
+   7586,
+   6713,
+   7415,
+   5367
+  ],
+  "a8_rel_mse": 0.003456335493617437
+ },
+ {
+  "layer": 23,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.711111068725586,
+  "absmax": 26.5,
+  "top_channels": [
+   1602,
+   2165,
+   2175,
+   2150
+  ],
+  "a8_rel_mse": 0.0004448754215528342
+ },
+ {
+  "layer": 23,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 13.991652488708496,
+  "absmax": 86.0113754272461,
+  "top_channels": [
+   2315,
+   1668,
+   2056,
+   2733
+  ],
+  "a8_rel_mse": 0.0015506501023826952
+ },
+ {
+  "layer": 23,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 7.261598110198975,
+  "absmax": 36.85765075683594,
+  "top_channels": [
+   2056,
+   3315,
+   1668,
+   1619
+  ],
+  "a8_rel_mse": 0.0012003608545373108
+ },
+ {
+  "layer": 23,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 159.2558135986328,
+  "absmax": 856.0,
+  "top_channels": [
+   5111,
+   43,
+   2223,
+   7338
+  ],
+  "a8_rel_mse": 0.0049660444386642084
+ },
+ {
+  "layer": 24,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 7.696682453155518,
+  "absmax": 50.75,
+  "top_channels": [
+   189,
+   178,
+   435,
+   167
+  ],
+  "a8_rel_mse": 0.0005278635494918985
+ },
+ {
+  "layer": 24,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 11.115015029907227,
+  "absmax": 72.33465576171875,
+  "top_channels": [
+   1668,
+   2056,
+   1321,
+   893
+  ],
+  "a8_rel_mse": 0.0012101648714054716
+ },
+ {
+  "layer": 24,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 10.752351760864258,
+  "absmax": 31.978168487548828,
+  "top_channels": [
+   1668,
+   2056,
+   633,
+   3315
+  ],
+  "a8_rel_mse": 0.001472131899473342
+ },
+ {
+  "layer": 24,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 72.62040710449219,
+  "absmax": 556.0,
+  "top_channels": [
+   8911,
+   293,
+   4930,
+   8514
+  ],
+  "a8_rel_mse": 0.007976420731707052
+ },
+ {
+  "layer": 25,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 9.239436149597168,
+  "absmax": 82.0,
+  "top_channels": [
+   1651,
+   1607,
+   1654,
+   1337
+  ],
+  "a8_rel_mse": 0.00035397553371942854
+ },
+ {
+  "layer": 25,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 14.262495994567871,
+  "absmax": 97.58406066894531,
+  "top_channels": [
+   2950,
+   2056,
+   1668,
+   1321
+  ],
+  "a8_rel_mse": 0.002078014256601984
+ },
+ {
+  "layer": 25,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 10.58343505859375,
+  "absmax": 29.765644073486328,
+  "top_channels": [
+   2950,
+   1668,
+   968,
+   633
+  ],
+  "a8_rel_mse": 0.0012767463075843725
+ },
+ {
+  "layer": 25,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 741.2092895507812,
+  "absmax": 7968.0,
+  "top_channels": [
+   8323,
+   3054,
+   4223,
+   7238
+  ],
+  "a8_rel_mse": 0.005073192042552612
+ },
+ {
+  "layer": 26,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 3.7971014976501465,
+  "absmax": 32.75,
+  "top_channels": [
+   2903,
+   2898,
+   2881,
+   2890
+  ],
+  "a8_rel_mse": 0.00039795060134069485
+ },
+ {
+  "layer": 26,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 10.091299057006836,
+  "absmax": 81.45077514648438,
+  "top_channels": [
+   2056,
+   1668,
+   733,
+   893
+  ],
+  "a8_rel_mse": 0.0014820211058990521
+ },
+ {
+  "layer": 26,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 10.956097602844238,
+  "absmax": 32.93389892578125,
+  "top_channels": [
+   1668,
+   733,
+   2056,
+   633
+  ],
+  "a8_rel_mse": 0.0014434507677585564
+ },
+ {
+  "layer": 26,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 92.44444274902344,
+  "absmax": 780.0,
+  "top_channels": [
+   3701,
+   9503,
+   4599,
+   1241
+  ],
+  "a8_rel_mse": 0.005667263895950534
+ },
+ {
+  "layer": 27,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 5.5460124015808105,
+  "absmax": 56.5,
+  "top_channels": [
+   2424,
+   2120,
+   2144,
+   2115
+  ],
+  "a8_rel_mse": 0.00048107388482259756
+ },
+ {
+  "layer": 27,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 11.336357116699219,
+  "absmax": 96.75297546386719,
+  "top_channels": [
+   1668,
+   2056,
+   2388,
+   733
+  ],
+  "a8_rel_mse": 0.0016629331194880333
+ },
+ {
+  "layer": 27,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 12.316089630126953,
+  "absmax": 39.92525863647461,
+  "top_channels": [
+   1668,
+   733,
+   3315,
+   633
+  ],
+  "a8_rel_mse": 0.0016735231673175638
+ },
+ {
+  "layer": 27,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 109.8071060180664,
+  "absmax": 1352.0,
+  "top_channels": [
+   2085,
+   6002,
+   4926,
+   3444
+  ],
+  "a8_rel_mse": 0.004108208041130142
+ },
+ {
+  "layer": 28,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 6.6424241065979,
+  "absmax": 68.5,
+  "top_channels": [
+   1340,
+   3106,
+   1287,
+   3117
+  ],
+  "a8_rel_mse": 0.0003915789711754769
+ },
+ {
+  "layer": 28,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 13.692145347595215,
+  "absmax": 136.5557403564453,
+  "top_channels": [
+   2148,
+   2388,
+   2025,
+   1668
+  ],
+  "a8_rel_mse": 0.0018401135986840184
+ },
+ {
+  "layer": 28,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 12.518289566040039,
+  "absmax": 41.64863967895508,
+  "top_channels": [
+   1668,
+   2388,
+   733,
+   2315
+  ],
+  "a8_rel_mse": 0.0015489216311834753
+ },
+ {
+  "layer": 28,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 23.931623458862305,
+  "absmax": 350.0,
+  "top_channels": [
+   9230,
+   8241,
+   8383,
+   974
+  ],
+  "a8_rel_mse": 0.005008634497326883
+ },
+ {
+  "layer": 29,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.323232173919678,
+  "absmax": 53.5,
+  "top_channels": [
+   1652,
+   1113,
+   1563,
+   640
+  ],
+  "a8_rel_mse": 0.00041758641600608826
+ },
+ {
+  "layer": 29,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 14.56994342803955,
+  "absmax": 160.9813995361328,
+  "top_channels": [
+   1668,
+   2025,
+   2148,
+   2388
+  ],
+  "a8_rel_mse": 0.001802377233451063
+ },
+ {
+  "layer": 29,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 10.408493041992188,
+  "absmax": 40.319149017333984,
+  "top_channels": [
+   1668,
+   1086,
+   2315,
+   2388
+  ],
+  "a8_rel_mse": 0.0013586613878777082
+ },
+ {
+  "layer": 29,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 17.176469802856445,
+  "absmax": 292.0,
+  "top_channels": [
+   3443,
+   1574,
+   8132,
+   9313
+  ],
+  "a8_rel_mse": 0.004906597314402461
+ },
+ {
+  "layer": 30,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 3.175572633743286,
+  "absmax": 52.0,
+  "top_channels": [
+   1329,
+   2266,
+   2787,
+   2289
+  ],
+  "a8_rel_mse": 0.0003442794589897279
+ },
+ {
+  "layer": 30,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 10.462841033935547,
+  "absmax": 184.77853393554688,
+  "top_channels": [
+   1668,
+   2025,
+   2388,
+   2148
+  ],
+  "a8_rel_mse": 0.0014248630825684152
+ },
+ {
+  "layer": 30,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 9.56189250946045,
+  "absmax": 40.37607955932617,
+  "top_channels": [
+   1086,
+   2706,
+   1333,
+   2315
+  ],
+  "a8_rel_mse": 0.0011884712889282541
+ },
+ {
+  "layer": 30,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 19.294116973876953,
+  "absmax": 328.0,
+  "top_channels": [
+   1558,
+   1871,
+   3649,
+   6450
+  ],
+  "a8_rel_mse": 0.004804033659059893
+ },
+ {
+  "layer": 31,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 3.4436089992523193,
+  "absmax": 57.25,
+  "top_channels": [
+   610,
+   624,
+   2466,
+   546
+  ],
+  "a8_rel_mse": 0.0006832489135294137
+ },
+ {
+  "layer": 31,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 9.987788200378418,
+  "absmax": 176.4443817138672,
+  "top_channels": [
+   1668,
+   3201,
+   2315,
+   2025
+  ],
+  "a8_rel_mse": 0.0010426562512293458
+ },
+ {
+  "layer": 31,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 12.961418151855469,
+  "absmax": 64.66615295410156,
+  "top_channels": [
+   1086,
+   3567,
+   2370,
+   3461
+  ],
+  "a8_rel_mse": 0.001100117181935771
+ },
+ {
+  "layer": 31,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 27.005781173706055,
+  "absmax": 584.0,
+  "top_channels": [
+   2012,
+   8271,
+   1818,
+   7656
+  ],
+  "a8_rel_mse": 0.006241158180108125
+ },
+ {
+  "layer": 32,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 4.3466668128967285,
+  "absmax": 81.5,
+  "top_channels": [
+   686,
+   1001,
+   3194,
+   672
+  ],
+  "a8_rel_mse": 0.000578724173299799
+ },
+ {
+  "layer": 32,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 8.76996898651123,
+  "absmax": 201.2692108154297,
+  "top_channels": [
+   2025,
+   1668,
+   2388,
+   3201
+  ],
+  "a8_rel_mse": 0.0008839712774550372
+ },
+ {
+  "layer": 32,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 12.580007553100586,
+  "absmax": 69.84559631347656,
+  "top_channels": [
+   1086,
+   2315,
+   1668,
+   40
+  ],
+  "a8_rel_mse": 0.0012903420508585193
+ },
+ {
+  "layer": 32,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 29.481481552124023,
+  "absmax": 796.0,
+  "top_channels": [
+   5579,
+   9489,
+   1353,
+   383
+  ],
+  "a8_rel_mse": 0.005647456993094899
+ },
+ {
+  "layer": 33,
+  "linear": "attn.proj.weight",
+  "chmax_over_median": 9.92178726196289,
+  "absmax": 222.0,
+  "top_channels": [
+   1581,
+   1585,
+   1584,
+   1580
+  ],
+  "a8_rel_mse": 0.00044624727822586215
+ },
+ {
+  "layer": 33,
+  "linear": "attn.qkv.weight",
+  "chmax_over_median": 6.614866733551025,
+  "absmax": 159.23263549804688,
+  "top_channels": [
+   2025,
+   2388,
+   40,
+   2315
+  ],
+  "a8_rel_mse": 0.0006938361541622064
+ },
+ {
+  "layer": 33,
+  "linear": "mlp.0.weight",
+  "chmax_over_median": 37.919525146484375,
+  "absmax": 187.54359436035156,
+  "top_channels": [
+   633,
+   3378,
+   1829,
+   1333
+  ],
+  "a8_rel_mse": 0.004421994703906504
+ },
+ {
+  "layer": 33,
+  "linear": "mlp.2.weight",
+  "chmax_over_median": 136.66932678222656,
+  "absmax": 4288.0,
+  "top_channels": [
+   6264,
+   3031,
+   3814,
+   4015
+  ],
+  "a8_rel_mse": 0.008287794972685251
+ }
+]
