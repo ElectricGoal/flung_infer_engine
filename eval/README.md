@@ -45,6 +45,7 @@ Peak VRAM is measured by the harness from `nvidia-smi` for the engine's PID.
 ## Engine results (frozen binary sha256 d875be46…, GSM8K-200 and HumanEval-164, seeds 1973/1974/1975)
 Accuracy is the 3-seed mean (per seed in brackets). Paired = per-problem difference vs gptq s64 (same steps, same task):
 bootstrap 95% CI and sign test p. fwd/blk = mean forward passes per 128-token block. Peak VRAM in MB.
+On main builds (from 295307d) W4A8 is the default: the plain gptq rows here were W4A16 and need `--no-a8` to reproduce; `--a8` is a no-op.
 Reproduce: `python eval/compare.py --task gsm8k|humaneval [--steps 32] gptq <tag>`.
 
 | config | GSM8K | HumanEval | paired HE vs gptq | fwd/blk GSM8K / HE | tok/s GSM8K / HE | peak |
