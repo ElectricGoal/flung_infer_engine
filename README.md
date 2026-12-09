@@ -33,8 +33,8 @@ fp16 activations; `--a8` is still accepted and does nothing.
 Raw engine: `build/flung_engine out/flung8b.eng [--steps 64|32] [--seed N] [--max-new N] [--ctx N]
 [--acc32] [--kv-fp8] [--no-a8] < ids.txt` (one prompt of token ids per line, JSON result per line).
 
-From the Mac repo: `./sync.sh 'ninja -C build'` rsyncs (excluding models/, golden/, eval/, env/, .venv/)
-and runs a command on the laptop.
+From the Mac repo: `FLUNG_HOST=user@host ./sync.sh 'ninja -C build'` rsyncs (excluding models/, golden/, eval/, env/, .venv/)
+and runs a command on the laptop (`FLUNG_HOST` is required; optional `FLUNG_REMOTE_PATH` sets the remote `PATH`).
 
 ## Tests
 ```sh
