@@ -1,0 +1,61 @@
+== results/engine_main_he_ours_humaneval_s64.jsonl: 492 rows, current pass 342 (69.51%), saved-flag mismatches 0
+    133  wrong logic (assert)         e.g. HumanEval/1@1973, HumanEval/10@1973, HumanEval/14@1973, HumanEval/18@1973, HumanEval/20@1973, HumanEval/26@1973
+      5  unpaired fence (syntax error) e.g. HumanEval/5@1973, HumanEval/64@1973, HumanEval/64@1974, HumanEval/156@1974, HumanEval/64@1975
+      3  syntax error                 e.g. HumanEval/146@1973, HumanEval/96@1974, HumanEval/100@1974
+      3  runtime TypeError            e.g. HumanEval/141@1974, HumanEval/126@1975, HumanEval/141@1975
+      2  runtime IndexError           e.g. HumanEval/130@1973, HumanEval/160@1974
+      2  runtime SyntaxError          e.g. HumanEval/160@1973, HumanEval/160@1975
+      2  runtime ValueError           e.g. HumanEval/67@1975, HumanEval/148@1975
+   alt fixed           pass 69.72%  +1 ['HumanEval/156@1974']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.2, 'ci95_pts': [0.0, 0.61], 'problems_better': 1, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt prompt_prefix   pass 69.51%  +0 []  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.0, 'ci95_pts': [0.0, 0.0], 'problems_better': 0, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt all_blocks      pass 69.51%  +0 []  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.0, 'ci95_pts': [0.0, 0.0], 'problems_better': 0, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt fixed+prompt_prefix pass 69.72%  +1 ['HumanEval/156@1974']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.2, 'ci95_pts': [0.0, 0.61], 'problems_better': 1, 'problems_worse': 0, 'sign_test_p': 1.0}
+== results/engine_main_he_raw_humaneval_s64.jsonl: 492 rows, current pass 290 (58.94%), saved-flag mismatches 0
+    122  no code block                e.g. HumanEval/2@1973, HumanEval/18@1973, HumanEval/24@1973, HumanEval/32@1973, HumanEval/33@1973, HumanEval/38@1973
+     48  wrong logic (assert)         e.g. HumanEval/0@1973, HumanEval/1@1973, HumanEval/14@1973, HumanEval/20@1973, HumanEval/26@1973, HumanEval/54@1973
+     24  unpaired fence (syntax error) e.g. HumanEval/10@1973, HumanEval/39@1973, HumanEval/75@1973, HumanEval/120@1973, HumanEval/131@1973, HumanEval/139@1973
+      4  syntax error                 e.g. HumanEval/28@1973, HumanEval/129@1973, HumanEval/28@1974, HumanEval/28@1975
+      3  runtime AttributeError       e.g. HumanEval/95@1973, HumanEval/95@1974, HumanEval/1@1975
+      1  runtime ValueError           e.g. HumanEval/111@1974
+   alt fixed           pass 67.07%  +40 ['HumanEval/2@1973', 'HumanEval/10@1973', 'HumanEval/18@1973', 'HumanEval/24@1973', 'HumanEval/41@1973', 'HumanEval/45@1973', 'HumanEval/48@1973', 'HumanEval/50@1973']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 8.13, 'ci95_pts': [4.67, 11.79], 'problems_better': 21, 'problems_worse': 0, 'sign_test_p': 0.0}
+   alt prompt_prefix   pass 59.55%  +3 ['HumanEval/10@1974', 'HumanEval/50@1974', 'HumanEval/10@1975']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.61, 'ci95_pts': [0.0, 1.63], 'problems_better': 2, 'problems_worse': 0, 'sign_test_p': 0.5}
+   alt all_blocks      pass 58.94%  +0 []  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.0, 'ci95_pts': [0.0, 0.0], 'problems_better': 0, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt fixed+prompt_prefix pass 67.68%  +43 ['HumanEval/2@1973', 'HumanEval/10@1973', 'HumanEval/18@1973', 'HumanEval/24@1973', 'HumanEval/41@1973', 'HumanEval/45@1973', 'HumanEval/48@1973', 'HumanEval/50@1973']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 8.74, 'ci95_pts': [5.08, 12.8], 'problems_better': 21, 'problems_worse': 0, 'sign_test_p': 0.0}
+== results/engine_main_he_evalplus_humaneval_s64.jsonl: 492 rows, current pass 324 (65.85%), saved-flag mismatches 0
+    144  wrong logic (assert)         e.g. HumanEval/1@1973, HumanEval/10@1973, HumanEval/20@1973, HumanEval/26@1973, HumanEval/32@1973, HumanEval/38@1973
+     10  syntax error                 e.g. HumanEval/5@1973, HumanEval/92@1973, HumanEval/93@1973, HumanEval/31@1974, HumanEval/70@1974, HumanEval/81@1974
+      5  unpaired fence (syntax error) e.g. HumanEval/41@1973, HumanEval/8@1974, HumanEval/41@1974, HumanEval/156@1974, HumanEval/8@1975
+      4  runtime TypeError            e.g. HumanEval/141@1973, HumanEval/32@1974, HumanEval/32@1975, HumanEval/77@1975
+      3  runtime SyntaxError          e.g. HumanEval/160@1973, HumanEval/160@1974, HumanEval/160@1975
+      1  runtime KeyError             e.g. HumanEval/19@1973
+      1  timeout                      e.g. HumanEval/44@1973
+   alt fixed           pass 66.67%  +4 ['HumanEval/8@1974', 'HumanEval/41@1974', 'HumanEval/156@1974', 'HumanEval/8@1975']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.81, 'ci95_pts': [0.0, 1.83], 'problems_better': 3, 'problems_worse': 0, 'sign_test_p': 0.25}
+   alt prompt_prefix   pass 65.85%  +0 []  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.0, 'ci95_pts': [0.0, 0.0], 'problems_better': 0, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt all_blocks      pass 65.85%  +0 []  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.0, 'ci95_pts': [0.0, 0.0], 'problems_better': 0, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt fixed+prompt_prefix pass 66.67%  +4 ['HumanEval/8@1974', 'HumanEval/41@1974', 'HumanEval/156@1974', 'HumanEval/8@1975']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.81, 'ci95_pts': [0.0, 1.83], 'problems_better': 3, 'problems_worse': 0, 'sign_test_p': 0.25}
+== results/engine_w8_ceiling_humaneval_s64.jsonl: 492 rows, current pass 339 (68.90%), saved-flag mismatches 0
+    131  wrong logic (assert)         e.g. HumanEval/0@1973, HumanEval/1@1973, HumanEval/5@1973, HumanEval/14@1973, HumanEval/19@1973, HumanEval/20@1973
+      6  NameError (other)            e.g. HumanEval/87@1973, HumanEval/104@1973, HumanEval/107@1974, HumanEval/47@1975, HumanEval/87@1975, HumanEval/107@1975
+      5  unpaired fence (syntax error) e.g. HumanEval/41@1973, HumanEval/15@1974, HumanEval/41@1974, HumanEval/132@1974, HumanEval/156@1975
+      5  runtime IndexError           e.g. HumanEval/160@1973, HumanEval/33@1974, HumanEval/130@1974, HumanEval/160@1974, HumanEval/130@1975
+      3  syntax error                 e.g. HumanEval/146@1973, HumanEval/31@1974, HumanEval/38@1974
+      3  runtime ValueError           e.g. HumanEval/148@1973, HumanEval/67@1974, HumanEval/141@1974
+   alt fixed           pass 69.11%  +1 ['HumanEval/156@1975']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.2, 'ci95_pts': [0.0, 0.61], 'problems_better': 1, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt prompt_prefix   pass 68.90%  +0 []  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.0, 'ci95_pts': [0.0, 0.0], 'problems_better': 0, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt all_blocks      pass 68.90%  +0 []  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.0, 'ci95_pts': [0.0, 0.0], 'problems_better': 0, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt fixed+prompt_prefix pass 69.11%  +1 ['HumanEval/156@1975']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.2, 'ci95_pts': [0.0, 0.61], 'problems_better': 1, 'problems_worse': 0, 'sign_test_p': 1.0}
+== results/engine_gptq_humaneval_s64.jsonl: 492 rows, current pass 335 (68.09%), saved-flag mismatches 0
+    139  wrong logic (assert)         e.g. HumanEval/1@1973, HumanEval/5@1973, HumanEval/10@1973, HumanEval/20@1973, HumanEval/26@1973, HumanEval/32@1973
+      6  unpaired fence (syntax error) e.g. HumanEval/64@1973, HumanEval/156@1973, HumanEval/64@1974, HumanEval/156@1974, HumanEval/64@1975, HumanEval/156@1975
+      5  syntax error                 e.g. HumanEval/31@1973, HumanEval/100@1973, HumanEval/102@1974, HumanEval/113@1974, HumanEval/8@1975
+      2  runtime TypeError            e.g. HumanEval/141@1974, HumanEval/77@1975
+      2  runtime SyntaxError          e.g. HumanEval/160@1974, HumanEval/160@1975
+      1  runtime KeyError             e.g. HumanEval/17@1973
+      1  runtime IndexError           e.g. HumanEval/160@1973
+      1  timeout                      e.g. HumanEval/75@1974
+   alt fixed           pass 68.70%  +3 ['HumanEval/156@1973', 'HumanEval/156@1974', 'HumanEval/156@1975']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.61, 'ci95_pts': [0.0, 1.83], 'problems_better': 1, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt prompt_prefix   pass 68.09%  +0 []  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.0, 'ci95_pts': [0.0, 0.0], 'problems_better': 0, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt all_blocks      pass 68.09%  +0 []  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.0, 'ci95_pts': [0.0, 0.0], 'problems_better': 0, 'problems_worse': 0, 'sign_test_p': 1.0}
+   alt fixed+prompt_prefix pass 68.70%  +3 ['HumanEval/156@1973', 'HumanEval/156@1974', 'HumanEval/156@1975']  -0 []  paired {'n_problems': 164, 'mean_diff_pts': 0.61, 'ci95_pts': [0.0, 1.83], 'problems_better': 1, 'problems_worse': 0, 'sign_test_p': 1.0}
+
+[exited with code 0]

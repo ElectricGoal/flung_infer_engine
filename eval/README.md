@@ -62,6 +62,60 @@ Reproduce: `python eval/compare.py --task gsm8k|humaneval [--steps 32] gptq <tag
 GSM8K paired vs gptq: ss6 0.0 [−0.5, 0.5], a8 −0.83 [−2.17, 0.5] p=0.42, qp +0.33 p=0.79, pd +0.17 p=0.79.
 No config differs from gptq beyond the seed spread on either task. All GSM8K results beat the lab bars.
 HumanEval sits 1-3 pts under the lab bar for every config, the W8 trunk included, so that gap is harness,
-prompt or sampler, not W4 quantization; no reply hit max-new and no failure is an extraction failure
-(`eval/failures.py`). Mixed-precision recipes (`golden/quant/recipe_qp.json`, `recipe_pd.json`) buy nothing
+prompt or sampler, not W4 quantization; no reply hit max-new. 1-3 failures per 492 were extraction failures
+(see "HumanEval gap to the lab bar" below; the table's flags use the pre-fix extraction). Mixed-precision recipes (`golden/quant/recipe_qp.json`, `recipe_pd.json`) buy nothing
 measurable on end tasks.
+
+## HumanEval gap to the lab bar (2026-12-09)
+Engine: main build sha256 d3ec2133… (`eval/bin/flung_engine.d3ec2133`), `out/flung8b_gptq.eng`, W4A8 default,
+HE-164 × seeds 1973-1975, s64, ES 4. Its replies are byte-identical to the `gptq --a8` row (492/492), so that row is
+the baseline. Runs: `eval/gap_queue.sh`; failure audit and extraction-only re-scoring: `python eval/he_audit.py <jsonl>`
+(output in `results/he_audit.txt`).
+
+**What the lab states** (model card README, generation_config.json, generation_flung.py, paper arXiv 2612.06003):
+- Dataset: "HE" and "HE+" reported as separate columns (card table, paper Table 2), so HE is plain HumanEval. Problem count: not stated.
+- Prompt format, system prompt, instruction wording: not stated. Chat use goes through `render()` (Qwen3 template, empty
+  think block removed; generation_flung.py). Paper Table 2: "zero-shot open-ended generative benchmarks".
+- Max new tokens: not stated for the eval. Default `max_new_tokens: 2048` (generation_config.json).
+- Stop rule: "Decoding stops after the block that contains <|im_end|>" (generation_flung.py docstring).
+- Sampler: "temperature 0.3, top-p 0.9" for all rows (card); 64 steps + ES n=4 / 32 + ES; SDE γ=5, linear grid,
+  ω=1 for the distilled model (paper App. D, Table 6).
+- Code extraction: not stated. Test timeout or sandbox: not stated.
+- pass@1 method / samples: "mean of 3 seeds" (card), one sample per problem per seed implied but not stated. Seeds: not stated.
+
+**Our harness vs that**: same render, same sampler settings, same stop rule, ES 4, 3 seeds. Differences: our
+instruction prompt (theirs not stated); max_new 1024 vs default 2048 (no reply exceeded 504 tokens, and the budget
+only shortens a block that reaches it, so outputs are identical); extraction (theirs not stated).
+Engine sampler vs `generation_flung.py` (`sample_block`, `top_p_mask`, `generate`) checked by reading `src/engine.cu`
+`sample_block`/`generate` and `src/sampler.cu`: same backtrack/arrival order, the RNG draw before an early stop, the ES
+counter, the exclusive-mass top-p keep rule, prompt padding to the block grid. No difference found. The RNG stream
+(Philox vs torch) differs by design.
+
+**Failure audit, gptq a8 (= main build), 150 failures of 492**: 133 wrong logic (assert), 5 unpaired code fence
+(HumanEval/64 ×3 open the reply without the opening fence and are also wrong logic; /156@1974 closes with `()`
+and passes once the fence is handled; /5@1973 is garbled), 3 syntax errors from garbled tokens (`{...]`,
+`range(1 1)`, a lost indent), 3 TypeError, 2 IndexError, 2 ValueError, 2 SyntaxError raised by `eval` inside
+/160 (logic). 0 missing-import or missing-helper failures, 0 extra text inside the code block, 0 harness errors.
+W8 (153 failures): 131 assert, 6 NameError from incoherent variable names (`lambda x: (t[0], …)`,
+`[n for num in x …]`), 5 unpaired fence, 3 syntax, 5 IndexError, 3 ValueError. Roughly 5 (a8) to 12 (W8)
+failures per 492 are token-level incoherence (parallel decoding), not harness.
+
+| candidate cause | change (one per row) | HE mean | paired vs unchanged, pts [95% CI], sign p |
+|---|---|---|---|
+| unchanged | our prompt, legacy extraction | 69.51 | — |
+| extraction: stray fence | drop an unpaired fence line (now `tasks.extract_code`) | 69.72 | +0.20 [0, 0.61] p=1.0 (1 reply) |
+| extraction: helpers/imports | full prompt before the code | 69.51 | 0.00 (0 replies) |
+| extraction: multi-block | join all fenced blocks | 69.51 | 0.00 (no multi-block replies) |
+| prompt: bare stub | user message = HumanEval prompt only | 58.94 | −10.57 [−15.65, −5.49] p<0.001 |
+| prompt: bare stub, fixed extraction | as above, re-indent stripped body + fence fix | 67.07 | +8.13 vs bare-stub legacy; still −2.65 vs our fixed 69.72 |
+| prompt: EvalPlus instruction | EvalPlus chat instruction, no response prefix | 65.85 | −3.66 [−6.91, −0.61] p=0.10 (66.67 fixed) |
+| max_new 2048 | not run: identical outputs by construction | 69.51 | 0 |
+| sampler difference | none found in code | — | — |
+Same extraction fix on saved rows: W8 68.90 → 69.11, gptq W4A16 68.09 → 68.70.
+
+**Conclusion: partly explained, not closed.** Extraction accounts for 0.2 pt (a8, W8) to 0.6 pt (W4A16). No tested
+prompt beats ours. The remaining gap is 1.0 pt (a8: 69.72 vs 70.7) and 1.6 pt (W8: 69.11). Seed-to-seed SD of one
+run is 1.1-1.4 pt here, so the 3-seed mean has SE ≈ 0.7 and a difference of two 3-seed means has SE ≈ 1.0: the a8 gap
+is within seed noise (one of our seeds, 70.73, is above the bar), and the W8 gap is about 1.6 SE. Not measured: the lab's
+exact prompt and extraction (not published), and our own bf16 reference on HE-164 × 3 seeds (`ref` backend, ~8 h
+GPU), which would tell whether the engine has more token-incoherence failures than bf16.

@@ -56,19 +56,37 @@ def score_gsm8k(item: dict, text: str) -> bool:
 
 
 # -- HumanEval ---------------------------------------------------------------------------------
-def load_humaneval(n: int = 41, stride: int = 4) -> list[dict]:
+# Prompt variants for the lab-gap study (the lab's HumanEval prompt is not stated in the card or paper).
+HE_PROMPTS = {
+    "ours": humaneval_messages,
+    "raw": lambda prompt: [{"role": "user", "content": prompt}],  # bare stub, no instruction
+    # EvalPlus chat instruction (codegen.py instruction_prefix); its assistant response_prefix is not used
+    "evalplus": lambda prompt: [{"role": "user", "content": "Please provide a self-contained Python script that solves "
+                                "the following problem in a markdown code block:\n```\n" + prompt.strip() + "\n```\n"}],
+}
+
+
+def load_humaneval(n: int = 41, stride: int = 4, style: str = "ours") -> list[dict]:
     """Fixed subset: every `stride`-th problem (HumanEval/0, /4, ...), first `n` of those."""
     from datasets import load_dataset
 
     ds = load_dataset("openai/openai_humaneval", split="test")
     idx = list(range(0, len(ds), stride))[:n]
-    return [{"id": ds[i]["task_id"], "messages": humaneval_messages(ds[i]["prompt"]), "prompt": ds[i]["prompt"],
+    msgs = HE_PROMPTS[style]
+    return [{"id": ds[i]["task_id"], "messages": msgs(ds[i]["prompt"]), "prompt": ds[i]["prompt"],
              "test": ds[i]["test"], "entry_point": ds[i]["entry_point"]} for i in idx]
 
 
+_FENCE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.S)
+_STRAY_FENCE = re.compile(r"^```\w*[ \t]*$\n?", re.M)
+
+
 def extract_code(text: str, prompt: str) -> str:
-    blocks = re.findall(r"```(?:python|py)?\s*\n(.*?)```", text, re.S)
-    code = max(blocks, key=len) if blocks else text
+    blocks = _FENCE.findall(text)
+    # no complete block: drop a lone opening or closing fence line instead of executing it
+    code = max(blocks, key=len) if blocks else _STRAY_FENCE.sub("", text)
+    if "def " not in code and not blocks:  # bare body: its first line lost its indent to the reply .strip()
+        code = "    " + code.lstrip()
     if "def " not in code:  # body only: graft onto the prompt
         return prompt + code
     header = "\n".join(l for l in prompt.splitlines() if l.startswith(("import ", "from ")))
@@ -122,6 +140,9 @@ def self_test():
     assert score_humaneval(item, "```python\ndef f(x):\n    return 2 * x\n```")
     assert not score_humaneval(item, "```python\ndef f(x):\n    return x\n```")
     assert not score_humaneval(item, "```python\ndef f(x):\n    while True: pass\n```")
+    assert score_humaneval(item, "def f(x):\n    return 2 * x\n```")  # closing fence never opened
+    assert score_humaneval(item, "```python\ndef f(x):\n    return 2 * x")  # opening fence never closed
+    assert score_humaneval(item, "return 2 * x")  # stripped bare body
     print("eval tasks self-test ok")
 
 
