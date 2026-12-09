@@ -4,6 +4,8 @@ A small C++/CUDA inference engine for [FLUNG 8B](https://huggingface.co/black-fo
 
 Project site (visual explainer): <https://electricgoal.github.io/flung_infer_engine/>
 
+Pre-converted engine files: <https://huggingface.co/ElectricGoal/flung-8b-engine> (skip steps 2 and 3 below).
+
 ## Headline numbers
 
 RTX 4060 Laptop 8 GB, 64 steps, 3 seeds, default W4A8 engine. Full tables are in [RESULTS.md](RESULTS.md) and [eval/README.md](eval/README.md).
@@ -25,6 +27,15 @@ The context figures are interpolated under a 7.3 GB budget, not measured. tok/s 
 - About 18 GB of disk for the bf16 checkpoint, 4.6 GB for the engine file.
 
 ## Quick start
+
+**Shortcut:** download a ready engine file instead of converting:
+
+```sh
+hf download ElectricGoal/flung-8b-engine flung8b_gptq.eng --local-dir out && mv out/flung8b_gptq.eng out/flung8b.eng
+hf download ElectricGoal/flung-8b-engine tokenizer.json tokenizer_config.json --local-dir models/flung-8b
+```
+
+Or build everything yourself:
 
 ```sh
 # 1. build
@@ -117,6 +128,6 @@ nvcc 13.5 (CUDA UMD 13.5, driver 620.85.02), torch 2.15.0+cu132, tokenizers 0.23
 
 ## License and attribution
 
-- Model weights: FLUNG 8B by Black Forest Labs, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). They are not redistributed here.
+- Model weights: FLUNG 8B by Black Forest Labs, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). They are not redistributed in this repo; the converted engine files on [Hugging Face](https://huggingface.co/ElectricGoal/flung-8b-engine) are shared under the same license, non-commercial only.
 - Tokenizer: Qwen3's, Apache 2.0.
 - Paper: Abdessaied et al., *Towards Training Your Language Flow Model from Scratch*, 2026, arXiv:2612.06003.
