@@ -26,6 +26,7 @@ The context figures are interpolated under a 7.3 GB budget, not measured. Longer
 - NVIDIA GPU with sm_89 (built and measured only on an NVIDIA RTX 4060 with 8 GB VRAM, 16 GB RAM), nvcc 13.5, CMake, Ninja.
 - Python with `torch`, `numpy`, `safetensors`, `tokenizers` and `jinja2` for the converter and `tools/flung`. Versions I used are pinned under [Pinned versions](#pinned-versions).
 - Disk: 4.6 GB for the engine file, plus 18 GB for the original bf16 model if you convert it yourself (Option B).
+- RAM: converting (Option B) peaks at about 7.4 GB, so 16 GB is enough.
 
 ## Quick start
 

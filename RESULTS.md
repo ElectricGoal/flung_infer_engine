@@ -10,6 +10,7 @@ The GPU was shared with the reference jobs, and runs were serialized with `flock
 ## Converter (step 1)
 - The engine file is 4.61 GB. The lossless parts check exact: schedule, modulation tables (to fp16), and embed (`tools/check_convert.py`).
 - Block 0 through the precomputed table matches the reference to rel 3e-4.
+- Peak RAM (RSS, `ru_maxrss`) of the default GPTQ conversion: 7445 MB, CPU only. It took 52 s with the model files already in the page cache. The rebuilt file matched the published one byte for byte (sha256 `3c33ad8b...492f`).
 - RTN W4 weight relative error is 0.10-0.12.
 
 ## Kernel parity (same quantized weights, fp32 CPU reference)
@@ -291,4 +292,4 @@ Natalia teacher-forced argmax agreement:
 - W4 quality: free-run trajectories diverge from bf16 earlier than the W8 control does.
 - FP8 KV scales (per-row, 0a205fd) show no measurable parity effect vs unscaled on natalia in any engine tested.
 - W4A8 (default) costs ~0.1-0.8 pt of teacher-forced agreement on one golden prompt; the task eval shows no quality loss.
-- Converter peak RSS was 11 GB with mmap reads; it was not re-measured after the switch to plain reads.
+- Converter peak RSS: 7445 MB with plain reads (default GPTQ conversion, re-measured). The earlier mmap version peaked at 11 GB.

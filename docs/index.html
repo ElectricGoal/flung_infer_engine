@@ -349,7 +349,7 @@ python tools/flung "..." --no-a8                         # fp16 activations</cod
 <li>W4 free-run trajectories diverge from bf16 earlier than the W8 control does. Throughput also swings with when the stable-stop rule fires.</li>
 <li>The largest-context figures (~9.8k with fp8 KV, ~4.7k with fp16) are interpolated, not measured.</li>
 <li>Reliable recall is about 4k tokens. Longer prompts run, but the model (bf16 too) mostly uses only the last few thousand tokens.</li>
-<li>The converter's peak RSS was 11 GB with mmap reads, and I didn't re-measure it after switching to plain reads.</li>
+<li>Converting the original model yourself needs about 7.4 GB of RAM at peak (measured: 7445 MB), so 16 GB is enough. An earlier version that used mmap reads peaked at 11 GB.</li>
 </ul>
 </section>
 
