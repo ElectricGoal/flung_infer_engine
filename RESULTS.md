@@ -1,6 +1,6 @@
 # Measured results
 
-All numbers were measured on the owner's laptop: RTX 4060 Laptop 8 GB (sm_89), nvcc 13.5, driver 620.85.02.
+All numbers were measured on the owner's laptop: NVIDIA RTX 4060, 8 GB VRAM (sm_89), 16 GB RAM, nvcc 13.5, driver 620.85.02.
 Settings: seed 1973, temperature 0.3, top-p 0.9, stable-stop 4.
 Defaults unless stated: engine `out/flung8b.eng` (W4 g128 GPTQ trunk, W8 head and input projection), fp16 KV, `--ctx 4096`, and fp16-accumulate GEMMs.
 The engine default is now W4A8 (int8 activations, see "Task eval" below). Sections measured before that

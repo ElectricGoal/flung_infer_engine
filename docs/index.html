@@ -24,11 +24,11 @@
 <header class="hero">
 <span class="eyebrow">An inference engine, built from scratch</span>
 <h1>An 18&nbsp;GB model, squeezed onto an <em>8&nbsp;GB</em> laptop GPU.</h1>
-<p class="lede">FLUNG 8B is a language model that doesn't write one word at a time. I wrote a small C++/CUDA engine that runs it on a single RTX&nbsp;4060 Laptop, with no PyTorch at inference time. This page explains, with pictures, how it works and how I made sure it's right.</p>
+<p class="lede">FLUNG 8B is a language model that doesn't write one word at a time. I wrote a small C++/CUDA engine that runs it on a laptop with an NVIDIA RTX&nbsp;4060 (8&nbsp;GB VRAM) and 16&nbsp;GB of RAM, with no PyTorch at inference time. This page explains, with pictures, how it works and how I made sure it's right.</p>
 
-<div class="squeeze" role="img" aria-label="Bar chart: bf16 model 18 GB, laptop GPU 8 GB, my engine file 4.61 GB">
+<div class="squeeze" role="img" aria-label="Bar chart: bf16 model 18 GB, NVIDIA RTX 4060 8 GB VRAM, my engine file 4.61 GB">
 <div class="sq-row"><div class="lab"><b>The model in bf16</b><span>18 GB: doesn't fit</span></div><div class="sq-track"><div class="sq-bar c" style="--w:100%">18 GB</div></div></div>
-<div class="sq-row"><div class="lab"><b>My laptop GPU</b><span>8 GB (about 7.3 GB usable)</span></div><div class="sq-track"><div class="sq-bar g" style="--w:44.4%">8 GB</div></div></div>
+<div class="sq-row"><div class="lab"><b>NVIDIA RTX 4060</b><span>8 GB VRAM (about 7.3 GB usable), 16 GB RAM</span></div><div class="sq-track"><div class="sq-bar g" style="--w:44.4%">8 GB</div></div></div>
 <div class="sq-row"><div class="lab"><b>My engine file</b><span>4.61 GB: fits, with room for context</span></div><div class="sq-track"><div class="sq-bar t" style="--w:25.6%">4.61 GB</div></div></div>
 </div>
 
@@ -94,7 +94,7 @@
 <section id="fit">
 <span class="eyebrow">2 · Memory</span>
 <h2>Making it fit</h2>
-<p class="lede">In bf16 the model is about 18 GB. My laptop card has 8 GB. I got there with five tricks, each one saving real memory.</p>
+<p class="lede">In bf16 the model is about 18 GB. My NVIDIA RTX 4060 has 8 GB of VRAM, and the laptop has 16 GB of RAM. I got there with five tricks, each one saving real memory.</p>
 
 <div class="card">
 <h3>What's inside the model: 9.0 billion parameters</h3>
@@ -342,7 +342,7 @@ python tools/flung "..." --no-a8                         # fp16 activations</cod
 <span class="eyebrow">9 · Honest edges</span>
 <h2>Limitations and what's not done</h2>
 <ul>
-<li>Built and measured on one GPU (RTX 4060 Laptop, sm_89) with nvcc 13.5. Nothing else is tested.</li>
+<li>Built and measured on one GPU (NVIDIA RTX 4060, 8 GB VRAM, sm_89, in a laptop with 16 GB RAM) with nvcc 13.5. Nothing else is tested.</li>
 <li>The remaining HumanEval gap to the lab number (about 1 pt for W4A8) is not closed. I couldn't test the lab's exact prompt or extraction because they aren't published.</li>
 <li>I haven't run my own bf16 reference on HumanEval-164 × 3 seeds (roughly 8 hours of GPU). It would show whether the engine has more token-incoherence failures than bf16.</li>
 <li>W4 free-run trajectories diverge from bf16 earlier than the W8 control does. Throughput also swings with when the stable-stop rule fires.</li>
@@ -365,7 +365,7 @@ python tools/flung "..." --no-a8                         # fp16 activations</cod
 <div><dt>Quantization</dt><dd>Rounding weights to a few levels (here 16 for 4-bit) and storing small indexes.</dd></div>
 <div><dt>W4A8</dt><dd>4-bit weights, 8-bit activations (the numbers flowing between layers).</dd></div>
 <div><dt>GPTQ</dt><dd>A method for choosing the quantized roundings so the layer's output changes as little as possible.</dd></div>
-<div><dt>VRAM</dt><dd>The GPU's own memory. 8 GB on this laptop.</dd></div>
+<div><dt>VRAM</dt><dd>The GPU's own memory. 8 GB on the NVIDIA RTX 4060.</dd></div>
 <div><dt>tok/s</dt><dd>Reply tokens generated per second.</dd></div>
 <div><dt>Seed</dt><dd>Starting value of the random noise. Different seeds give different replies, so I average 3.</dd></div>
 <div><dt>Golden tensors</dt><dd>Recorded numbers from the trusted reference, used as the answer key.</dd></div>

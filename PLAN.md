@@ -1,6 +1,6 @@
 # flung_infer_engine — plan (draft, 2026-12-08)
 
-Target: RTX 4060 Laptop 8 GB (sm_89), i7-13700H, 15 GB RAM. Model: black-forest-labs/flung-8b
+Target: NVIDIA RTX 4060, 8 GB VRAM (sm_89), i7-13700H, 16 GB RAM. Model: black-forest-labs/flung-8b
 (downloading to `models/flung-8b/`, resumable: `models/flung-8b/fetch.sh`, log `fetch.log`).
 nvcc 13.5 is available at `~/Workspace/relay/toolchain/env/bin/nvcc`.
 

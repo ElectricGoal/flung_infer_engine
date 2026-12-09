@@ -1,6 +1,6 @@
 # flung_infer_engine
 
-A small C++/CUDA inference engine for [FLUNG 8B](https://huggingface.co/black-forest-labs/flung-8b), a semi-autoregressive flow language model. It shrinks the 18 GB bf16 checkpoint to a 4.61 GB engine file and runs it on an 8 GB RTX 4060 Laptop GPU. There is no PyTorch at inference; Python is only used for the offline converter and the tokenizer front end.
+A small C++/CUDA inference engine for [FLUNG 8B](https://huggingface.co/black-forest-labs/flung-8b), a semi-autoregressive flow language model. It shrinks the 18 GB bf16 checkpoint to a 4.61 GB engine file and runs it on a laptop with an NVIDIA RTX 4060 (8 GB VRAM) and 16 GB of RAM. There is no PyTorch at inference; Python is only used for the offline converter and the tokenizer front end.
 
 Project site (visual explainer): <https://electricgoal.github.io/flung_infer_engine/>
 
@@ -8,7 +8,7 @@ Ready-to-use engine files (no conversion needed): <https://huggingface.co/Electr
 
 ## Headline numbers
 
-RTX 4060 Laptop 8 GB, 64 steps, 3 seeds, default W4A8 engine. Full tables are in [RESULTS.md](RESULTS.md) and [eval/README.md](eval/README.md).
+NVIDIA RTX 4060 (8 GB VRAM), 16 GB RAM, 64 steps, 3 seeds, default W4A8 engine. Full tables are in [RESULTS.md](RESULTS.md) and [eval/README.md](eval/README.md).
 
 | | Engine | Lab bf16 |
 |---|---|---|
@@ -22,7 +22,7 @@ The context figures are interpolated under a 7.3 GB budget, not measured. tok/s 
 
 ## Requirements
 
-- NVIDIA GPU with sm_89 (built and measured on an RTX 4060 Laptop only), nvcc 13.5, CMake, Ninja.
+- NVIDIA GPU with sm_89 (built and measured only on an NVIDIA RTX 4060 with 8 GB VRAM, 16 GB RAM), nvcc 13.5, CMake, Ninja.
 - Python with `torch`, `numpy`, `safetensors`, `tokenizers` and `jinja2` for the converter and `tools/flung`. Versions I used are pinned under [Pinned versions](#pinned-versions).
 - Disk: 4.6 GB for the engine file, plus 18 GB for the original bf16 model if you convert it yourself (Option B).
 
@@ -130,7 +130,7 @@ Test scripts pass extra args to `flung_engine`, so they run W4A8 unless given `-
 
 ## Limitations
 
-- Built and measured on one GPU (RTX 4060 Laptop, sm_89) with nvcc 13.5. Nothing else is tested.
+- Built and measured on one GPU (NVIDIA RTX 4060, 8 GB VRAM, sm_89, in a laptop with 16 GB RAM) with nvcc 13.5. Nothing else is tested.
 - HumanEval is about 1 pt under the lab number for W4A8. The lab's exact prompt and extraction are not published, so I could not close the gap.
 - W4 free-run trajectories diverge from bf16 earlier than a W8 trunk does, and throughput swings with when the stable-stop rule fires.
 - I have not run my own bf16 reference on HumanEval-164 x 3 seeds.
