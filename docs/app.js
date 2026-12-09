@@ -1,0 +1,167 @@
+/* Vanilla JS for the explainer. Everything degrades to static text if this fails. */
+(function () {
+  'use strict';
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function pct(v, lo, hi) { return Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)); }
+
+  /* ---------- 1. denoising demo (illustrative) ---------- */
+  var words = ['The', 'capital', 'of', 'France', 'is', 'Paris', ',', 'a', 'city', 'on', 'the', 'river', 'Seine', '.'];
+  var settle = [3, 9, 4, 12, 6, 15, 5, 7, 16, 8, 4, 14, 18, 10]; // made-up step at which each slot settles
+  var noiseGlyphs = ['q#z', 'wr~', 'x9', '??', 'f%', '~k', '7ß', '¤v', 'zq', 'ø4', '@l', 'b|'];
+  var guesses = ['the', 'a', 'of', 'in', 'is', 'and', 'to', 'it', 'was', 'for'];
+  var STOP = Math.max.apply(null, settle) + 4; // stable-stop 4
+  function hash(i, s) { var x = (i * 73856093) ^ (s * 19349663); x = (x ^ (x >>> 13)) * 1274126177; return Math.abs(x ^ (x >>> 16)); }
+
+  var grid = $('dn-grid');
+  if (grid) {
+    var cells = words.map(function () { var c = h('div', 'cell', ''); grid.appendChild(c); return c; });
+    var slider = $('dn-step'), play = $('dn-play'), timer = null;
+    var render = function () {
+      var s = +slider.value, settled = 0;
+      words.forEach(function (w, i) {
+        var c = cells[i];
+        if (s >= settle[i]) { c.textContent = w; c.className = 'cell set'; settled++; }
+        else if (s >= settle[i] - 3 && s > 0) { c.textContent = guesses[hash(i, s) % guesses.length]; c.className = 'cell mid'; }
+        else { c.textContent = s === 0 ? noiseGlyphs[i % noiseGlyphs.length] : noiseGlyphs[hash(i, s) % noiseGlyphs.length]; c.className = 'cell'; }
+      });
+      var t = 1 - 0.99 * s / 64;
+      $('dn-s').textContent = s;
+      $('dn-t').textContent = t.toFixed(2);
+      $('dn-n').textContent = settled + ' / ' + words.length;
+      $('dn-noise').style.width = (t * 100) + '%';
+      var b = $('dn-stop');
+      if (s >= STOP) { b.textContent = 'Words unchanged for 4 steps: the block stops at step ' + STOP + ' and skips the other ' + (64 - STOP) + '.'; b.className = 'stopbadge show'; }
+      else b.className = 'stopbadge';
+    };
+    var stop = function () { clearInterval(timer); timer = null; play.textContent = '▶ Play'; play.setAttribute('aria-pressed', 'false'); };
+    play.addEventListener('click', function () {
+      if (timer) { stop(); return; }
+      if (+slider.value >= STOP) slider.value = 0;
+      play.textContent = '❚❚ Pause'; play.setAttribute('aria-pressed', 'true');
+      timer = setInterval(function () {
+        slider.value = Math.min(64, +slider.value + 1); render();
+        if (+slider.value >= STOP) stop();
+      }, reduce ? 350 : 260);
+    });
+    slider.addEventListener('input', function () { stop(); render(); });
+    render();
+  }
+
+  /* ---------- 2. quantization demo (illustrative weights) ---------- */
+  var qs = $('q-svg');
+  if (qs) {
+    var N = 32, seed = 7, W = [];
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    for (var i = 0; i < N; i++) W.push((rnd() + rnd() + rnd() - 1.5) * 0.8);
+    var lo = Math.min.apply(null, W), hi = Math.max.apply(null, W);
+    var X = function (i) { return 24 + i * (592 / (N - 1)); };
+    var Y = function (v) { return 200 - (v - lo) / (hi - lo) * 180; };
+    var qb = $('q-bits');
+    var drawQ = function () {
+      var bits = +qb.value, L = Math.pow(2, bits), scale = (hi - lo) / (L - 1), out = '', err = 0;
+      if (L <= 32) for (var k = 0; k < L; k++) out += '<line class="lvl" x1="10" x2="630" y1="' + Y(lo + k * scale) + '" y2="' + Y(lo + k * scale) + '"/>';
+      W.forEach(function (w, i) {
+        var q = Math.round((w - lo) / scale), r = q * scale + lo; err += Math.abs(w - r);
+        out += '<line class="err" x1="' + X(i) + '" x2="' + X(i) + '" y1="' + Y(w) + '" y2="' + Y(r) + '"/>';
+        out += '<circle class="rnd" cx="' + X(i) + '" cy="' + Y(r) + '" r="4"/><circle class="orig" cx="' + X(i) + '" cy="' + Y(w) + '" r="5.5"/>';
+      });
+      qs.innerHTML = out;
+      $('q-b').textContent = bits; $('q-l').textContent = L;
+      $('q-e').textContent = (err / N / (hi - lo) * 100).toFixed(2) + '%';
+    };
+    qb.addEventListener('input', drawQ); drawQ();
+    var qk = h('div', 'key', '<span><i class="ds" style="background:none;border:1.5px solid var(--mut);opacity:1"></i>original weight</span><span><i class="dm" style="width:9px;height:9px"></i>rounded weight</span><span><i class="l" style="border-color:var(--coral)"></i>rounding error</span>');
+    qs.parentNode.insertBefore(qk, qs.nextSibling);
+  }
+
+  /* ---------- 3. generic chart builders ---------- */
+  function barChart(el, rows, o) { // rows: {label, vals:[v|null,...], note}
+    var cls = o.cls || ['', 'a'];
+    rows.forEach(function (r) {
+      var two = r.vals.length > 1, row = h('div', 'crow');
+      row.appendChild(h('div', 'cl', '<span>' + r.label + '</span><span>' + r.vals.map(function (v) { return v == null ? 'n/a' : v + (o.unit || ''); }).join(' / ') + '</span>'));
+      var tr = h('div', 'ctrack' + (two ? ' two' : ''));
+      r.vals.forEach(function (v, k) {
+        if (v == null) return;
+        var b = h('div', 'cbar ' + cls[k] + (k ? ' b2' : ''));
+        b.style.setProperty('--w', pct(v, o.min || 0, o.max) + '%'); tr.appendChild(b);
+      });
+      if (o.ref) { var l = h('div', 'ref'); l.style.left = pct(o.ref, o.min || 0, o.max) + '%'; tr.appendChild(l); }
+      row.appendChild(tr); el.appendChild(row);
+    });
+    if (o.axis) el.appendChild(h('div', 'axis', o.axis.map(function (a) { return '<span>' + a + '</span>'; }).join('')));
+  }
+  function dotChart(el, rows, o) {
+    rows.forEach(function (r) {
+      var row = h('div', 'crow');
+      row.appendChild(h('div', 'cl', '<span>' + r.label + '</span><span>' + (r.mean == null ? 'not run' : r.mean.toFixed(2)) + '</span>'));
+      var tr = h('div', 'ctrack');
+      o.refs.forEach(function (v, k) { var l = h('div', 'ref' + (k ? ' d' : '')); l.style.left = pct(v, o.min, o.max) + '%'; tr.appendChild(l); });
+      (r.seeds || []).forEach(function (v) { var d = h('div', 'dot'); d.style.left = pct(v, o.min, o.max) + '%'; tr.appendChild(d); });
+      if (r.mean != null) { var m = h('div', 'dot m'); m.style.left = pct(r.mean, o.min, o.max) + '%'; tr.appendChild(m); }
+      row.appendChild(tr); el.appendChild(row);
+    });
+    el.appendChild(h('div', 'axis', '<span>' + o.min + '</span><span>' + o.max + '</span>'));
+  }
+
+  var c;
+  if ((c = $('vram'))) {
+    barChart(c, [
+      { label: 'fp16 KV, context 4096', vals: [6966] },
+      { label: 'fp8 KV, context 4096', vals: [5905] },
+      { label: 'fp8 KV, context 8192', vals: [6903] },
+      { label: 'fp8 KV, context 12288', vals: [7901] }
+    ], { max: 8192, unit: ' MB', ref: 7300, cls: ['a'], axis: ['0', '8 GB card'] });
+    c.appendChild(h('div', 'key', '<span><i class="l"></i>7.3 GB usable budget</span>'));
+  }
+  if ((c = $('agree'))) {
+    barChart(c, [
+      { label: 'W4 RTN', vals: [97.8] },
+      { label: 'W4A8 (default)', vals: [98.47] },
+      { label: 'W4 GPTQ', vals: [98.6] },
+      { label: 'W8 trunk + fp8 KV', vals: [99.54] },
+      { label: 'W8 trunk (control)', vals: [99.75] }
+    ], { min: 96, max: 100, unit: '%', cls: ['a'], axis: ['96% (axis starts here)', '100%'] });
+  }
+  if ((c = $('prof'))) {
+    barChart(c, [
+      { label: 'mlp0 GEMM', vals: [21.1, 11.8] }, { label: 'qkv GEMM', vals: [10.9, 6.6] },
+      { label: 'mlp2 GEMM', vals: [10.0, 9.4] }, { label: 'head GEMM', vals: [4.8, 4.3] },
+      { label: 'proj GEMM', vals: [4.1, 3.0] }, { label: 'sampler', vals: [3.1, 3.7] },
+      { label: 'attention', vals: [1.1, null] }, { label: 'element-wise', vals: [3.5, null] }
+    ], { max: 22, cls: ['c', ''], axis: ['0 ms', '22 ms'] });
+  }
+  if ((c = $('speedup'))) {
+    barChart(c, [{ label: 'ms per forward (lower is better)', vals: [59, 43.4], max: 60 }].map(function (r) { return r; }), { max: 60, cls: ['c', ''] });
+    barChart(c, [{ label: 'tok/s on HumanEval', vals: [104.1, 147.8] }], { max: 150, cls: ['c', ''] });
+    barChart(c, [{ label: 'tok/s on GSM8K', vals: [73.1, 103.7] }], { max: 150, cls: ['c', ''] });
+    c.appendChild(h('div', 'key', '<span><i class="sw" style="background:var(--coral)"></i>fp16 activations (<code>--no-a8</code>)</span><span><i class="sw" style="background:var(--teal)"></i>W4A8, int8 activations (default)</span>'));
+  }
+  var names = ['W4A16 (plain GPTQ)', 'W4A8 (default)', 'stable-stop 6', '32 steps', 'W8 qkv+proj, fp8 KV', 'W8 proj + late down, fp8 KV', 'W8 trunk, fp8 KV'];
+  var gsm = [[89.5, [89.5, 89.5, 89.5]], [88.67, [89.0, 87.0, 90.0]], [89.5, [90.0, 89.0, 89.5]], [89.5, [89.5, 90.0, 89.0]], [89.83, [88.0, 91.0, 90.5]], [89.67, [87.5, 90.5, 91.0]], [null, []]];
+  var he = [[68.09, [68.9, 66.46, 68.9]], [69.51, [68.9, 68.9, 70.73]], [68.29, [71.34, 66.46, 67.07]], [66.66, [64.63, 67.68, 67.68]], [66.87, [68.29, 67.07, 65.24]], [68.09, [68.9, 65.85, 69.51]], [68.90, [69.51, 67.68, 69.51]]];
+  function toRows(d) { return d.map(function (r, i) { return { label: names[i], mean: r[0], seeds: r[1] }; }); }
+  if ((c = $('c-gsm'))) dotChart(c, toRows(gsm), { min: 86, max: 92, refs: [87.9, 88.5] });
+  if ((c = $('c-he'))) dotChart(c, toRows(he), { min: 62, max: 72, refs: [70.7, 70.3] });
+  if ((c = $('c-tps'))) {
+    var tps = [[73.1, 104.1], [103.7, 147.8], [63.1, 84.5], [88.4, 123.4], [74.3, 99.6], [77.4, 100.7], [null, 106.9]];
+    barChart(c, tps.map(function (v, i) { return { label: names[i], vals: v }; }), { max: 150, cls: ['', 'a'], axis: ['0', '150 tok/s'] });
+  }
+
+  /* ---------- 4. layer-by-layer check sweep ---------- */
+  var lr = $('lay-r'), le = $('lay-e');
+  if (lr && le) {
+    var cr = [], ce = [];
+    for (var n = 0; n < 34; n++) { var a = h('i'), b = h('i'); lr.appendChild(a); le.appendChild(b); cr.push(a); ce.push(b); }
+    var run = function () {
+      if (reduce) { cr.concat(ce).forEach(function (x) { x.className = 'ok'; }); return; }
+      cr.forEach(function (x, k) { setTimeout(function () { x.className = 'ok'; ce[k].className = 'ok'; }, 100 + k * 90); });
+    };
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { run(); io.disconnect(); } }, { threshold: 0.4 });
+      io.observe(lr);
+    } else run();
+  }
+})();

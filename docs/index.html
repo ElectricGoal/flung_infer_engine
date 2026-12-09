@@ -3,50 +3,285 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>flung_infer_engine: how I built it</title>
-<meta name="description" content="A minimal C++/CUDA inference engine for the FLUNG 8B flow language model on an 8 GB laptop GPU, and how I built and checked it.">
+<title>flung_infer_engine: an 18 GB model on an 8 GB laptop GPU</title>
+<meta name="description" content="A visual walkthrough of how I built a minimal C++/CUDA inference engine for the FLUNG 8B flow language model, and how I checked it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
 </head>
 <body>
-<header>
-<h1>flung_infer_engine</h1>
-<p class="lead">A minimal C++/CUDA inference engine for <code>black-forest-labs/flung-8b</code>, a semi-autoregressive flow language model. It runs on one RTX 4060 Laptop GPU (8 GB), with no PyTorch at inference time. This page is how I built it and what I measured.</p>
-<nav>
-<a href="#what">What it is</a><a href="#process">How I worked</a><a href="#arch">Architecture</a><a href="#results">Results</a><a href="#run">Build &amp; run</a><a href="#limits">Limitations</a>
-</nav>
-</header>
-<main>
 
-<section id="what">
-<h2>1. What it is</h2>
-<p>FLUNG 8B is not autoregressive. The prompt is prefilled into a KV cache in 128-token blocks. Each reply block starts as Gaussian noise in a 3584-dimensional embedding space and is denoised for up to 64 steps, with early stop once the argmax is unchanged for 4 steps. The trunk is 34 FLUX-style adaLN blocks (d=3584, 56 heads of 64, QK-RMSNorm, RoPE, SwiGLU hidden 9600). In bf16 it is about 18 GB, so quantization is mandatory on an 8 GB card.</p>
-<p>My engine stores the model in a 4.61 GB file and runs it from C++/CUDA. Python is used only offline, for the converter and the tokenizer front end.</p>
-<div class="stats">
-<div class="stat"><b>148 tok/s</b><span>HumanEval, W4A8, 64 steps</span></div>
-<div class="stat"><b>104 tok/s</b><span>GSM8K, W4A8, 64 steps</span></div>
-<div class="stat"><b>88.7 / 69.5</b><span>GSM8K / HumanEval accuracy</span></div>
-<div class="stat"><b>6978 MB</b><span>peak VRAM in the eval</span></div>
-<div class="stat"><b>~9.8k</b><span>context with fp8 KV in 7.3 GB</span></div>
+<div class="top"><div class="wrap">
+<b>flung_infer_engine</b>
+<a href="#writes">How it writes</a><a href="#fit">Making it fit</a><a href="#right">Checking it</a><a href="#fast">Making it fast</a><a href="#process">How I worked</a><a href="#results">Results</a><a href="#arch">Code map</a><a href="#run">Run it</a><a href="#limits">Limits</a><a href="#glossary">Glossary</a>
+</div></div>
+
+<main class="wrap">
+
+<!-- HERO -->
+<header class="hero">
+<span class="eyebrow">An inference engine, built from scratch</span>
+<h1>An 18&nbsp;GB model, squeezed onto an <em>8&nbsp;GB</em> laptop GPU.</h1>
+<p class="lede">FLUNG 8B is a language model that doesn't write one word at a time. I wrote a small C++/CUDA engine that runs it on a single RTX&nbsp;4060 Laptop, with no PyTorch at inference time. This page explains, with pictures, how it works and how I made sure it's right.</p>
+
+<div class="squeeze" role="img" aria-label="Bar chart: bf16 model 18 GB, laptop GPU 8 GB, my engine file 4.61 GB">
+<div class="sq-row"><div class="lab"><b>The model in bf16</b><span>18 GB: doesn't fit</span></div><div class="sq-track"><div class="sq-bar c" style="--w:100%">18 GB</div></div></div>
+<div class="sq-row"><div class="lab"><b>My laptop GPU</b><span>8 GB (about 7.3 GB usable)</span></div><div class="sq-track"><div class="sq-bar g" style="--w:44.4%">8 GB</div></div></div>
+<div class="sq-row"><div class="lab"><b>My engine file</b><span>4.61 GB: fits, with room for context</span></div><div class="sq-track"><div class="sq-bar t" style="--w:25.6%">4.61 GB</div></div></div>
 </div>
-<p>Accuracy is the mean of 3 seeds on GSM8K-200 and HumanEval-164. The lab's published bf16 numbers for the same sampler are 87.9 (GSM8K) and 70.7 (HumanEval); details are in <a href="#results">Results</a>.</p>
+
+<div class="stats">
+<div class="stat"><b>148 tok/s</b><span>on HumanEval prompts, 64 steps, W4A8</span></div>
+<div class="stat"><b>104 tok/s</b><span>on GSM8K prompts, 64 steps, W4A8</span></div>
+<div class="stat"><b>88.7 · 69.5</b><span>GSM8K · HumanEval accuracy (3-seed mean)</span></div>
+<div class="stat"><b>6978 MB</b><span>peak VRAM during the eval</span></div>
+<div class="stat"><b>~9.8k</b><span>tokens of context with an fp8 KV cache in 7.3 GB</span></div>
+</div>
+<p class="cap">Accuracy is the mean of 3 seeds on GSM8K-200 and HumanEval-164. The lab's published bf16 numbers for the same sampler are 87.9 (GSM8K) and 70.7 (HumanEval). Words like <em>tok/s</em>, <em>bf16</em> and <em>KV cache</em> are in the <a href="#glossary">glossary</a>.</p>
+</header>
+
+<!-- 1. HOW IT WRITES -->
+<section id="writes">
+<span class="eyebrow">1 · The model</span>
+<h2>How this model writes text</h2>
+<p class="lede">Most language models are <b>autoregressive</b>: they pick one token, add it to the text, then run the whole network again for the next one. FLUNG works on a whole <b>block of 128 tokens at once</b>.</p>
+
+<div class="cmp">
+<div class="card">
+<span class="tag">Usual: autoregressive</span>
+<h3>One token per forward pass</h3>
+<div class="toks"><span class="tk on">The</span><span class="tk on">capital</span><span class="tk on">of</span><span class="tk ghost">…</span><span class="tk ghost">…</span><span class="tk ghost">…</span></div>
+<p>Each new token needs another full pass through the network. A 128-token block means 128 passes.</p>
+</div>
+<div class="card">
+<span class="tag" style="background:var(--teal-s);color:var(--teal)">FLUNG: flow model</span>
+<h3>A whole block, refined together</h3>
+<div class="toks"><span class="tk">q#z</span><span class="tk">&amp;k</span><span class="tk">wr~</span><span class="tk">x9</span><span class="tk">??</span><span class="tk">f%</span></div>
+<p>The block starts as pure noise and is cleaned up over up to 64 steps. Each step is one forward pass for all 128 tokens. In my evals a block took roughly 16 to 26 passes, because it stops early once the words stop changing.</p>
+</div>
+</div>
+
+<div class="card" id="demo">
+<span class="tag il">Illustrative example</span>
+<h3>Watch a block go from noise to words</h3>
+<p style="margin-top:0">Drag the slider (or press play). The sentence and the step when each word settles are made up for this picture; a real block has 128 slots and the real schedule is in the model's code. The noise level really does fall on a straight line from 1 to 0.01 over the 64 steps.</p>
+<div class="ctrl">
+<button id="dn-play" type="button">▶ Play</button>
+<input id="dn-step" type="range" min="0" max="64" value="0" step="1" aria-label="Denoising step">
+</div>
+<div class="meter" aria-hidden="true"><i id="dn-noise" style="width:100%"></i></div>
+<div class="readout"><span>step <b id="dn-s">0</b> / 64</span><span>noise level t = <b id="dn-t">1.00</b></span><span>words settled: <b id="dn-n">0</b></span></div>
+<div class="demo-grid" id="dn-grid" aria-live="off"></div>
+<div class="stopbadge" id="dn-stop"></div>
+<p class="cap">The real stop rule: once the argmax of the <i>whole</i> block hasn't changed for 4 steps in a row, the block is done and the remaining steps are skipped. That is the "stable-stop 4" setting.</p>
+</div>
+
+<div class="card">
+<h3>The recipe, in four lines</h3>
+<ol style="margin:.4rem 0;padding-left:1.2rem">
+<li>The prompt is read in 128-token blocks and stored in a <b>KV cache</b> (the model's memory of what it has read).</li>
+<li>A new block starts as Gaussian noise in a 3584-number "embedding" space per token.</li>
+<li>Each step: the network predicts the words, I add back a controlled amount of fresh noise, and go again. Noise shrinks every step.</li>
+<li>When the predicted words are stable for 4 steps, I keep them, write that block into the KV cache, and start the next block.</li>
+</ol>
+<p class="cap">Under the hood: 34 FLUX-style adaLN blocks, d=3584, 56 heads of 64, QK-RMSNorm, RoPE, SwiGLU with hidden size 9600. Temperature 0.3 and top-p 0.9 only shape the hint fed to the next step; the committed words are a plain argmax.</p>
+</div>
 </section>
 
+<!-- 2. FIT -->
+<section id="fit">
+<span class="eyebrow">2 · Memory</span>
+<h2>Making it fit</h2>
+<p class="lede">In bf16 the model is about 18 GB. My laptop card has 8 GB. I got there with five tricks, each one saving real memory.</p>
+
+<div class="card">
+<h3>What's inside the model: 9.0 billion parameters</h3>
+<div class="stack" role="img" aria-label="Parameter breakdown: trunk 5.26B, modulation 2.62B, embedding 0.545B, head 0.545B, misc 0.06B">
+<div style="--f:5.26;background:var(--blue)">trunk 5.26B</div>
+<div style="--f:2.62;background:var(--coral)">modulation 2.62B</div>
+<div style="--f:.545;background:var(--teal)"></div>
+<div style="--f:.545;background:var(--amber)"></div>
+<div style="--f:.06;background:var(--mut)"></div>
+</div>
+<div class="legend"><span><i style="background:var(--blue)"></i>trunk linears 5.26B</span><span><i style="background:var(--coral)"></i>adaLN modulation 2.62B (29%)</span><span><i style="background:var(--teal)"></i>embedding table 0.545B</span><span><i style="background:var(--amber)"></i>output head 0.545B</span><span><i style="background:var(--mut)"></i>misc ~0.06B</span></div>
+</div>
+
+<div class="tricks">
+<div class="trick"><span class="n">TRICK 1</span><h3>Precompute the modulation</h3><p>The "time conditioning" depends only on the step number, and every token shares the same step. So I computed it once per step, offline, and stored a small table instead of the weights.</p><b class="big">−2.62B params</b><p>29% of the model leaves the GPU; the table is about 94 MB for 64 steps.</p></div>
+<div class="trick"><span class="n">TRICK 2</span><h3>4-bit trunk</h3><p>The 5.26B trunk weights are rounded to 4 bits in groups of 128 (GPTQ). Try it in the picture below.</p><b class="big">~2.9 GB</b><p>for the whole trunk.</p></div>
+<div class="trick"><span class="n">TRICK 3</span><h3>8-bit head</h3><p>The output head and input projection stay at 8 bits. Rounding the head to 4 bits dropped agreement with bf16 to 0.9785; at 8 bits it's 0.9978.</p><b class="big">~0.55 GB</b><p>for the head.</p></div>
+<div class="trick"><span class="n">TRICK 4</span><h3>Pre-normalized embedding</h3><p>The word-embedding table is normalized once offline and stored in fp16, used for the clean state and the clean estimate.</p><b class="big">1.09 GB</b><p>in the planned budget.</p></div>
+<div class="trick"><span class="n">TRICK 5</span><h3>fp8 KV cache</h3><p>The KV cache is the model's memory of the text. Storing it as 8-bit floats (with a per-row exponent) halves it.</p><b class="big">0.49 → 0.24 MB</b><p>per token: ~4.7k context becomes ~9.8k.</p></div>
+</div>
+
+<div class="card">
+<h3>What "4-bit" means: rounding to 16 levels</h3>
+<p style="margin-top:0">A weight is just a number. Quantization snaps each number to the nearest of a few evenly spaced levels, and stores the small level index instead. 4 bits means 2<sup>4</sup> = 16 levels. The dots below are made-up weights; the rounding rule is the real one I use: <code>weight ≈ q × scale + min</code>.</p>
+<span class="tag il">Illustrative weights</span>
+<div class="ctrl"><label for="q-bits" style="font-weight:600">Bits: <span id="q-b">4</span></label><input id="q-bits" type="range" min="2" max="8" value="4" aria-label="Bits per weight"></div>
+<svg id="q-svg" class="qsvg" viewBox="0 0 640 220" role="img" aria-label="Weights rounded to a small number of levels"></svg>
+<div class="readout"><span>levels: <b id="q-l">16</b></span><span>mean rounding error: <b id="q-e">0</b> of the group's range</span></div>
+<p class="cap">In the real engine, each group of 128 weights along a row gets its own <code>scale</code> and <code>min</code> (fp16), so one odd weight can't wreck the rest. Relative weight error is 0.10–0.12 for plain 4-bit rounding and 0.006 for 8-bit. GPTQ chooses the roundings more cleverly than "nearest", using sample activations, and it was the best 4-bit method I tried.</p>
+</div>
+
+<div class="card">
+<h3>The KV cache is what limits context</h3>
+<p style="margin-top:0">Measured device-wide VRAM with the weights loaded, no other process running. Longer text needs more KV cache.</p>
+<div class="chart" id="vram"></div>
+<p class="cap">fp16 KV at 8192 tokens does not fit in 8 GB. Largest context under the 7.3 GB budget (interpolated, not measured): ~4.7k with fp16 KV, ~9.8k with fp8 KV. The weights alone take 4565 MB.</p>
+</div>
+</section>
+
+<!-- 3. RIGHT -->
+<section id="right">
+<span class="eyebrow">3 · Correctness</span>
+<h2>Checking it's right</h2>
+<p class="lede">A fast engine that gives wrong answers is worthless. So before writing any engine code, I built something to compare against.</p>
+
+<div class="card">
+<h3>Step 1: a slow, trusted reference with "golden" recordings</h3>
+<p style="margin-top:0">I ran the official bf16 PyTorch model, streaming one block at a time through the GPU because 18 GB can't fit. While it ran I recorded everything: the exact random noise it used, each step's input, its predicted words, and every layer's hidden state. Replaying the recorded noise reproduces the reference run exactly. That recording is the "golden" set.</p>
+<div class="lbl">REFERENCE (bf16 PyTorch, 34 layers)</div>
+<div class="lay r" id="lay-r" aria-hidden="true"></div>
+<div class="eq">≈ same numbers? ≈</div>
+<div class="lay e" id="lay-e" aria-hidden="true"></div>
+<div class="lbl">MY ENGINE (C++/CUDA, quantized)</div>
+<p class="cap">I compared the engine to the recordings layer by layer. For the kernels, using the same quantized weights as an fp32 CPU reference, the per-layer relative error is 3e-5 to 2.4e-4. The lossless parts (schedule, modulation tables, embedding) check exact.</p>
+</div>
+
+<div class="card">
+<h3>Step 2: does the engine pick the same words?</h3>
+<p style="margin-top:0">"Teacher-forced argmax agreement": feed the engine the reference's own inputs and see how often it predicts the same word at each step. One golden prompt, 64 steps:</p>
+<div class="chart" id="agree"></div>
+<p class="cap">The W8-trunk control is nearly identical to bf16 (99.75%) and its free run produced block ids 128/128 identical to the golden. That proves the runtime is correct: what's left between W4 and bf16 comes from rounding the weights to 4 bits. My quantization study measured the bf16 floor (pure GEMM-order noise) at 0.9956 on four golden runs.</p>
+</div>
+</section>
+
+<!-- 4. FAST -->
+<section id="fast">
+<span class="eyebrow">4 · Speed</span>
+<h2>Making it fast</h2>
+<p class="lede">Each step processes 128 tokens at once, which makes the job <b>compute-bound</b>: the GPU's math units, not its memory, are the bottleneck. So shrinking weights saves memory but not time. Speed needed tensor-core matrix multiplies built for this shape.</p>
+
+<div class="card">
+<h3>Where one forward pass spends its time</h3>
+<span class="tag il">Per forward, ms</span>
+<div class="chart" id="prof"></div>
+<div class="key"><span><i class="sw" style="background:var(--coral)"></i>fp16 activations (about 59 ms total)</span><span><i class="sw" style="background:var(--teal)"></i>W4A8: int8 activations (43.4 ms total)</span></div>
+<p class="cap">Profile from <code>FLUNG_PROFILE=1</code>, ungraphed. Attention (1.1 ms) and element-wise ops (~3.5 ms) were listed only for the fp16 path. The three big matrix multiplies (mlp0, qkv, mlp2) dominate.</p>
+</div>
+
+<div class="card">
+<h3>The big win: 8-bit activations (W4A8)</h3>
+<p style="margin-top:0">Weights are 4-bit; with W4A8 the numbers flowing <i>through</i> the layers are also rounded to 8-bit integers per token, which lets the GPU's int8 tensor cores run roughly twice as fast. I applied it to qkv, proj and mlp0. I left mlp2 in fp16: its input has outlier channels, and putting int8 there alone cut layer-5 cosine vs golden from 0.9997 to 0.9933.</p>
+<div class="chart" id="speedup"></div>
+<p class="cap">Fastest-split GEMM timings, unit check at rel. error 8.6e-3 to 9.1e-3 vs fp64: qkv 0.315→0.173 ms, mlp0 0.493→0.331, proj 0.142→0.071, mlp2 0.371→0.170 (that last one is measured, but mlp2 stays fp16 by default). Task evals showed no quality loss, so W4A8 became the default.</p>
+</div>
+
+<div class="grid2">
+<div class="card" style="margin:1.4rem 0 0"><h3>Less work per step</h3><p style="margin-top:0">Fewer needless steps: stop when the block is stable, and use CUDA graphs so each step is launched as one precompiled unit. With 32 steps instead of 64 the lab's own table shows 6.5 tokens per forward vs 4.8 at the same quality.</p></div>
+<div class="card" style="margin:1.4rem 0 0"><h3>Cheaper clean estimate</h3><p style="margin-top:0">The "clean estimate" is a weighted average of embedding rows. Usually only a few words matter, so I gather just those rows (sparse top-p), and fall back to the full multiply for noisy early steps where the nucleus is huge.</p></div>
+</div>
+</section>
+
+<!-- 5. PROCESS -->
 <section id="process">
-<h2>2. How I worked</h2>
+<span class="eyebrow">5 · The workflow</span>
+<h2>How I worked</h2>
+<p class="lede">The order mattered more than any single trick: measure first, build second, optimize only against a check.</p>
+<ol class="tl">
+<li data-n="1"><h3>Reference + golden tensors</h3><p>bf16 PyTorch with the official code unchanged, seed 1973, stable-stop 4, temperature 0.3, top-p 0.9. Saved noise, per-step inputs and argmaxes, and per-layer hidden states.</p></li>
+<li data-n="2"><h3>Converter + C++/CUDA runtime</h3><p>Converter packs weights into tensor-core fragment order and precomputes modulation. Runtime: quantized GEMMs, flash attention, fused ops, a GPU sampler, CUDA graphs. Checked layer by layer against the goldens.</p></li>
+<li data-n="3"><h3>Quantization study</h3><p>RTN vs AWQ vs GPTQ, 16-bit vs 8-bit activations, fp8 KV, head precision, mixed per-matrix recipes. Result: W4 GPTQ g128 trunk + W8 head.</p></li>
+<li data-n="4"><h3>W4A8 as the default</h3><p>Only after task evals showed no quality loss, with about 1.4× the throughput.</p></li>
+<li data-n="5"><h3>Task evals with statistics</h3><p>HumanEval-164 and GSM8K-200, 3 seeds each, paired bootstrap CIs and sign tests, serialized on a GPU lock.</p></li>
+<li data-n="6"><h3>The HumanEval gap study</h3><p>Chasing the last 1 to 3 points against the lab number: sampler audit, failure audit, extraction fix, prompt variants.</p></li>
+</ol>
 
-<h3>Reference first</h3>
-<p>Before writing any engine code I built a bf16 PyTorch reference that imports the official <code>modeling_flung.py</code> and <code>generation_flung.py</code> unchanged. The laptop cannot hold 18 GB, so the reference streams the blocks through the GPU one at a time. With it I saved golden tensors (seed 1973, stable-stop 4, temperature 0.3, top-p 0.9): the recorded noise draws, each step's input, argmax, top-5 logits and clean estimate, and per-layer hidden states. Replaying the recorded noise reproduces the reference trajectory, so every engine stage has something exact to be checked against.</p>
-
-<h3>Converter, runtime, layer-by-layer checks</h3>
-<p>I wrote a converter and the C++/CUDA runtime next. Two changes are lossless and shape the whole design:</p>
+<details>
+<summary>Sampler details (block 128, SDE backtrack, argmax, stable-stop 4)</summary>
 <ul>
-<li><b>Modulation depends only on the step.</b> In sampling the timestep is the same scalar for all 128 tokens and comes from a fixed grid, so I precompute the adaLN modulation for every step. That removes 2.62B parameters (29% of the model) from the GPU.</li>
-<li><b>Sparse clean estimate with a dense fallback.</b> The clean estimate is a softmax-weighted sum of embedding rows, so I gather only the kept rows. Early noisy steps can have a huge top-p set, so rows whose nucleus doesn't close fall back to the dense GEMM.</li>
+<li><b>Block 128</b>, attention bidirectional inside a block, block-causal across blocks; the prompt is padded so the reply starts on a block boundary.</li>
+<li><b>SDE backtrack</b>: each step re-noises the state with a deterministic schedule (<code>a = 1 − 5(t − t_next)</code>, about 0.9227 for 64 steps), and the model sees the backtracked level, not t. Two fresh noise draws per step.</li>
+<li><b>Argmax readout</b> of the last step's logits; temperature 0.3 / top-p 0.9 only shape the next step's input.</li>
+<li><b>Stable-stop 4</b>: stop when the whole block's argmax is unchanged for 4 steps.</li>
+<li>Noise comes from Philox rather than torch's RNG, so I check parity statistically instead of bit-for-bit. The "flow-map Euler jump" branch never runs with the shipped schedule, so I skip it.</li>
 </ul>
-<p>The converter checks exact on the lossless parts (schedule, modulation tables, embedding). Kernels were checked against an fp32 CPU reference on the same quantized weights: per-layer relative error 3e-5 to 2.4e-4. The whole engine was checked against the bf16 goldens by teacher-forced argmax agreement. A W8 trunk control reaches 99.75% at 64 steps, so the runtime is correct and the remaining gap to bf16 comes from W4 weights.</p>
+</details>
 
-<h3>Quantization study</h3>
-<p>At 128 tokens per forward the trunk is compute-bound, not bandwidth-bound. Weight-only quantization buys memory but not speed, so speed needs tensor-core GEMMs at M=128. I compared weight and activation formats by replaying the goldens under fake-quant:</p>
+<details>
+<summary>Evaluation discipline</summary>
+<ul>
+<li>HumanEval-164 and GSM8K-200, each with 3 seeds (1973, 1974, 1975), compared to my own earlier runs first and the lab's numbers second.</li>
+<li>Config differences are paired per problem: bootstrap 95% CI and sign test. No config differs from plain GPTQ beyond seed spread.</li>
+<li>Seed noise is large (about ±2.3 pt on GSM8K-200), so a single run never gates anything.</li>
+<li>HumanEval code runs in a sandbox: <code>python -I</code>, empty env, temp cwd, rlimits, own session, no network namespace where available.</li>
+<li>The laptop's GPU is shared, so all GPU jobs run under a <code>flock</code> lock and never overlap.</li>
+<li>Throughput numbers come from a frozen, hashed binary.</li>
+</ul>
+</details>
+
+<details>
+<summary>The remaining HumanEval gap</summary>
+<p>HumanEval sits 1 to 3 points under the lab number for every config, including the W8 trunk, so it isn't W4 quantization. What I checked:</p>
+<ul>
+<li>The lab doesn't publish its prompt, code extraction or problem count. I read my sampler against <code>generation_flung.py</code> and found no difference.</li>
+<li>Of 150 failures in 492 (W4A8), 133 are plain wrong logic. A few are an unpaired code fence, which I fixed in the extraction; that accounts for 0.2 to 0.6 pt.</li>
+<li>Two other prompts I tried (bare stub, EvalPlus-style) scored lower than mine.</li>
+<li>What remains is about 1.0 pt for W4A8 (69.72 vs 70.7), within seed noise (SE of a difference of two 3-seed means ≈ 1.0). For W8 it's about 1.6 pt.</li>
+</ul>
+</details>
+</section>
+
+<!-- 6. RESULTS -->
+<section id="results">
+<span class="eyebrow">6 · Measurements</span>
+<h2>Results</h2>
+<p class="lede">Each dot is one seed, the big dot is the 3-seed mean, and the red line is the lab's bf16 number. Dots that overlap the line or each other mean "no measurable difference". No config differs from plain GPTQ beyond the seed spread.</p>
+
+<div class="card">
+<h3>GSM8K accuracy (%)</h3>
+<div class="chart" id="c-gsm"></div>
+<div class="key"><span><i class="l"></i>lab 64 steps + ES: 87.9</span><span><i class="l d"></i>lab 32 steps + ES: 88.5</span><span><i class="dm"></i>3-seed mean</span><span><i class="ds"></i>one seed</span></div>
+<p class="cap">Axis runs 86 to 92, not from zero, so differences look larger than they are. W8-trunk was not run on GSM8K. Every GSM8K result beats the lab number.</p>
+</div>
+
+<div class="card">
+<h3>HumanEval accuracy (%)</h3>
+<div class="chart" id="c-he"></div>
+<div class="key"><span><i class="l"></i>lab 64 steps + ES: 70.7</span><span><i class="l d"></i>lab 32 steps + ES: 70.3</span><span><i class="dm"></i>3-seed mean</span><span><i class="ds"></i>one seed</span></div>
+<p class="cap">Axis runs 62 to 72. Every config sits 1 to 3 points under the lab number; the W8 trunk does too.</p>
+</div>
+
+<div class="card">
+<h3>Speed: tokens per second</h3>
+<div class="chart" id="c-tps"></div>
+<div class="key"><span><i class="sw" style="background:var(--teal)"></i>GSM8K</span><span><i class="sw" style="background:var(--amber)"></i>HumanEval</span></div>
+<p class="cap">Reply tokens over generation wall time, prefill included. Axis starts at zero. Throughput swings with how soon the stop rule fires, so it's judged over many prompts and seeds.</p>
+</div>
+
+<details>
+<summary>Full results table (per-seed numbers, paired CIs, VRAM)</summary>
+<p>GSM8K-200 and HumanEval-164, seeds 1973/1974/1975, 64 steps unless noted. "Paired" is the per-problem difference vs plain GPTQ s64: bootstrap 95% CI and sign test p.</p>
+<div class="tw"><table>
+<tr><th>config</th><th>GSM8K</th><th>HumanEval</th><th>paired HE vs gptq</th><th>fwd/blk GSM8K / HE</th><th>tok/s GSM8K / HE</th><th>peak MB</th></tr>
+<tr><td>gptq s64 (W4A16)</td><td>89.50 (89.5/89.5/89.5)</td><td>68.09 (68.9/66.46/68.9)</td><td>n/a</td><td>21.6 / 16.95</td><td>73.1 / 104.1</td><td>6976</td></tr>
+<tr><td>gptq W4A8 (default)</td><td>88.67 (89.0/87.0/90.0)</td><td>69.51 (68.9/68.9/70.73)</td><td>+1.42 [−0.81, 3.86] p=0.66</td><td>22.6 / 17.43</td><td>103.7 / 147.8</td><td>6978</td></tr>
+<tr><td>gptq, stable-stop 6</td><td>89.50 (90.0/89.0/89.5)</td><td>68.29 (71.34/66.46/67.07)</td><td>+0.20 [−1.63, 2.03] p=1.0</td><td>26.14 / 19.99</td><td>63.1 / 84.5</td><td>6976</td></tr>
+<tr><td>gptq s32</td><td>89.50 (89.5/90.0/89.0)</td><td>66.66 (64.63/67.68/67.68)</td><td>not paired (steps differ)</td><td>17.23 / 13.13</td><td>88.4 / 123.4</td><td>6930</td></tr>
+<tr><td>W8 qkv+proj, fp8 KV</td><td>89.83 (88.0/91.0/90.5)</td><td>66.87 (68.29/67.07/65.24)</td><td>−1.22 [−4.67, 2.24] p=0.86</td><td>21.72 / 17.42</td><td>74.3 / 99.6</td><td>6807</td></tr>
+<tr><td>W8 proj + down 18-33, fp8 KV</td><td>89.67 (87.5/90.5/91.0)</td><td>68.09 (68.9/65.85/69.51)</td><td>0.00 [−2.64, 2.64] p=1.0</td><td>21.44 / 17.13</td><td>77.4 / 100.7</td><td>6427</td></tr>
+<tr><td>W8 trunk, fp8 KV, ctx 1024</td><td>not run</td><td>68.90 (69.51/67.68/69.51)</td><td>+0.81 [−3.05, 4.88] p=0.73</td><td>n/a / 15.63</td><td>n/a / 106.9</td><td>7803</td></tr>
+<tr><td><b>lab (bf16), 64+ES / 32+ES</b></td><td><b>87.9 / 88.5</b></td><td><b>70.7 / 70.3</b></td><td></td><td></td><td></td><td></td></tr>
+</table></div>
+<p>The plain gptq rows were measured with fp16 activations; the default is now W4A8. On GSM8K, W4A8 vs gptq is −0.83 [−2.17, 0.5], p=0.42.</p>
+<p><b>Parity vs the bf16 goldens</b> (teacher-forced argmax agreement, one prompt): W4 RTN 97.8%, W4 GPTQ 98.6% (64 steps) / 97.6% (32 steps), W4A8 98.47% / 96.82%, W8 trunk 99.75%. A code word hidden in a 3791-token prompt is recalled with the default path, with W4A8 and with fp8 KV.</p>
+</details>
+
+<details>
+<summary>Quantization study table (fake-quant replay of the goldens)</summary>
 <div class="tw"><table>
 <tr><th>config</th><th>argmax agreement vs bf16</th></tr>
 <tr><td>bf16 floor (GEMM-order noise)</td><td>0.9956</td></tr>
@@ -58,82 +293,37 @@
 <tr><td>head W4 g128</td><td>0.9785</td></tr>
 <tr><td>KV fp8 e4m3 per-head</td><td>0.9933</td></tr>
 </table></div>
-<p>That led to the default recipe: <b>W4 GPTQ g128 on the trunk, W8 on the output head and input projection</b>. Raising a single block to W8 changed the score by only ±0.0008, so the W4 error is spread evenly over depth. Mixed-precision recipes (W8 qkv+proj, W8 proj + late down) bought nothing measurable on the end tasks.</p>
-<p>Then I made <b>W4A8</b> the default: int8 per-token activations on int8 tensor cores for qkv, proj and mlp0. The SwiGLU output (mlp2 input) has outlier channels, so mlp2 stays fp16. Layer-5 cosine vs golden is 0.9997 with no int8 activations, 0.9933 with int8 on mlp2 alone and 0.9848 with all four. I made it the default only after the task evals showed no quality loss, with about 1.4x the throughput (ms/forward drops 25-30%). The KV cache is fp16 by default; <code>--kv-fp8</code> stores e4m3 with a per-row exponent (+1.6% memory, no calibration) and doubles the usable context.</p>
-
-<h3>Sampler</h3>
-<p>The engine follows the reference sampler: block 128, SDE backtrack with a deterministic schedule, plain argmax readout of the last step, early stop when the whole block's argmax is stable for 4 steps. Temperature 0.3 and top-p 0.9 only shape the self-conditioning hint and the next state. Noise comes from Philox, so I check parity statistically rather than bit-for-bit. Notes are in <code>SAMPLER_NOTES.md</code>.</p>
-
-<h3>Evaluation discipline</h3>
-<ul>
-<li>HumanEval-164 and GSM8K-200, each with 3 seeds (1973, 1974, 1975), always compared to my own earlier runs first and the lab's numbers second.</li>
-<li>Config differences are paired per problem: bootstrap 95% CI and sign test. No config I tried differs from plain GPTQ beyond seed spread.</li>
-<li>Seed noise is large (about ±2.3 pt on GSM8K-200), so a single run never gates anything.</li>
-<li>HumanEval code runs in a sandbox: <code>python -I</code>, empty env, temp cwd, rlimits, own session, no network namespace where available.</li>
-<li>The laptop's GPU is shared, so all GPU jobs run under a <code>flock</code> lock and never overlap.</li>
-<li>Throughput numbers come from a frozen, hashed binary.</li>
-</ul>
-
-<h3>The remaining HumanEval gap</h3>
-<p>HumanEval sits 1-3 pts under the lab number for every config, including the W8 trunk, so it isn't W4 quantization. I checked it:</p>
-<ul>
-<li>The lab doesn't publish its prompt, code extraction or problem count. I read my sampler against <code>generation_flung.py</code> and found no difference.</li>
-<li>Of 150 failures in 492 (W4A8), 133 are plain wrong logic. A few are an unpaired code fence, which I fixed in the extraction. That fix accounts for 0.2 to 0.6 pt.</li>
-<li>Two other prompts I tried (bare stub, EvalPlus-style) scored lower than mine.</li>
-<li>What remains is about 1.0 pt for W4A8 (69.72 vs 70.7), within seed noise (SE of a difference of two 3-seed means is about 1.0). For W8 it's about 1.6 pt.</li>
-</ul>
+<p>Raising a single block to W8 changed the score by only ±0.0008, so the W4 error is spread evenly over depth. Mixed-precision recipes (W8 qkv+proj, W8 proj + late down) bought nothing measurable on the end tasks.</p>
+</details>
 </section>
 
+<!-- 7. ARCH -->
 <section id="arch">
-<h2>3. Architecture</h2>
-<svg viewBox="0 0 720 250" role="img" aria-label="Pipeline: bf16 weights, converter, engine file, CUDA runtime, sampler, output">
-<defs></defs>
-<rect x="5" y="20" width="105" height="56" rx="6"/><text x="57" y="45" text-anchor="middle">bf16</text><text x="57" y="62" text-anchor="middle">safetensors</text>
-<rect x="130" y="20" width="105" height="56" rx="6"/><text x="182" y="45" text-anchor="middle">convert.py</text><text x="182" y="62" text-anchor="middle" class="s">GPTQ W4 / W8</text>
-<rect x="255" y="20" width="105" height="56" rx="6"/><text x="307" y="45" text-anchor="middle">flung8b.eng</text><text x="307" y="62" text-anchor="middle" class="s">4.61 GB</text>
-<rect x="380" y="20" width="150" height="56" rx="6"/><text x="455" y="45" text-anchor="middle">CUDA runtime</text><text x="455" y="62" text-anchor="middle" class="s">GEMM, attention, ops</text>
-<rect x="550" y="20" width="105" height="56" rx="6"/><text x="602" y="45" text-anchor="middle">sampler</text><text x="602" y="62" text-anchor="middle" class="s">SDE, argmax</text>
-<path d="M110 48H128M235 48H253M360 48H378M530 48H548"/>
-<polygon points="128,44 134,48 128,52"/><polygon points="253,44 259,48 253,52"/><polygon points="378,44 384,48 378,52"/><polygon points="548,44 554,48 548,52"/>
-<path d="M602 76V110H455V132"/><polygon points="451,130 455,138 459,130"/>
-<text x="540" y="104" class="s">next block</text>
-<rect x="380" y="140" width="150" height="46" rx="6"/><text x="455" y="160" text-anchor="middle">KV cache</text><text x="455" y="176" text-anchor="middle" class="s">fp16 or fp8, 128-token blocks</text>
-<rect x="550" y="140" width="105" height="46" rx="6"/><text x="602" y="160" text-anchor="middle">reply text</text><text x="602" y="176" text-anchor="middle" class="s">tokenizer</text>
-<path d="M630 76V132" /><polygon points="626,130 630,138 634,130"/>
-<rect x="5" y="140" width="355" height="46" rx="6"/><text x="182" y="160" text-anchor="middle">bf16 reference + golden tensors</text><text x="182" y="176" text-anchor="middle" class="s">every stage is checked against these</text>
-<text x="5" y="224" class="s">Each reply block: up to 64 forwards at 128 tokens, CUDA-graphed, then one clean pass writes its K/V.</text>
-</svg>
+<span class="eyebrow">7 · Code map</span>
+<h2>The pipeline in the code</h2>
+<div class="pipe">
+<div><b>bf16 weights</b><span>safetensors, 18 GB</span></div>
+<div><b>convert.py</b><span>GPTQ W4 / W8, packed for tensor cores</span></div>
+<div><b>flung8b.eng</b><span>one file, 4.61 GB</span></div>
+<div><b>CUDA runtime</b><span>GEMM, attention, ops, CUDA graphs</span></div>
+<div><b>Sampler</b><span>noise, SDE backtrack, argmax</span></div>
+<div><b>Reply text</b><span>tokenizer on the CPU</span></div>
+</div>
+<p class="cap">Every stage is checked against the bf16 reference and its golden tensors. Each reply block runs up to 64 forwards at 128 tokens, CUDA-graphed, then one clean pass writes its K/V into the cache.</p>
 <ul>
 <li><code>tools/convert.py</code>: packs weights into tensor-core fragment order (W4 g128 trunk, W8 head and input projection, normalized fp16 embedding) and precomputes the modulation tables per (steps, step).</li>
 <li><code>src/gemm.cu</code>, <code>gemm_a8.cu</code>: quantized tensor-core GEMM at M=128 (fp16 dequant or int8 activations).</li>
-<li><code>src/attn.cu</code>: flash attention with fp16 or fp8 KV; <code>src/ops.cu</code>: adaLN/LN, QK-RMSNorm + RoPE, SwiGLU, residual gates.</li>
+<li><code>src/attn.cu</code>: flash attention with fp16 or fp8 KV. <code>src/ops.cu</code>: adaLN/LN, QK-RMSNorm + RoPE, SwiGLU, residual gates.</li>
 <li><code>src/sampler.cu</code>: Philox noise, SDE backtrack, sparse top-p clean estimate with dense fallback.</li>
-<li><code>src/engine.cu</code>: loading, the forward pass as CUDA graphs, and the generation loop; <code>src/main.cpp</code> builds the <code>flung_engine</code> binary.</li>
+<li><code>src/engine.cu</code>: loading, the forward pass as CUDA graphs, and the generation loop. <code>src/main.cpp</code> builds the <code>flung_engine</code> binary.</li>
 </ul>
-<p>Where the time goes (one forward, W4 GPTQ default, ungraphed, about 59 ms): mlp0 GEMM 21.1 ms, qkv 10.9, mlp2 10.0, head 4.8, proj 4.1, sampler 3.1, attention 1.1. With W4A8 the same profile is 43.4 ms.</p>
 </section>
 
-<section id="results">
-<h2>4. Results</h2>
-<p>Engine eval on GSM8K-200 and HumanEval-164, seeds 1973/1974/1975, 64 steps unless noted. Accuracy is the 3-seed mean (per seed in brackets). "Paired" is the per-problem difference vs plain GPTQ s64: bootstrap 95% CI and sign test p.</p>
-<div class="tw"><table>
-<tr><th>config</th><th>GSM8K</th><th>HumanEval</th><th>paired HE vs gptq</th><th>fwd/blk GSM8K / HE</th><th>tok/s GSM8K / HE</th><th>peak MB</th></tr>
-<tr><td>gptq s64 (W4A16)</td><td>89.50 (89.5/89.5/89.5)</td><td>68.09 (68.9/66.46/68.9)</td><td>n/a</td><td>21.6 / 16.95</td><td>73.1 / 104.1</td><td>6976</td></tr>
-<tr><td>gptq W4A8 (default)</td><td>88.67 (89.0/87.0/90.0)</td><td>69.51 (68.9/68.9/70.73)</td><td>+1.42 [−0.81, 3.86] p=0.66</td><td>22.6 / 17.43</td><td>103.7 / 147.8</td><td>6978</td></tr>
-<tr><td>gptq, stable-stop 6</td><td>89.50 (90.0/89.0/89.5)</td><td>68.29 (71.34/66.46/67.07)</td><td>+0.20 [−1.63, 2.03] p=1.0</td><td>26.14 / 19.99</td><td>63.1 / 84.5</td><td>6976</td></tr>
-<tr><td>gptq s32</td><td>89.50 (89.5/90.0/89.0)</td><td>66.66 (64.63/67.68/67.68)</td><td>not paired (steps differ)</td><td>17.23 / 13.13</td><td>88.4 / 123.4</td><td>6930</td></tr>
-<tr><td>W8 qkv+proj, fp8 KV</td><td>89.83 (88.0/91.0/90.5)</td><td>66.87 (68.29/67.07/65.24)</td><td>−1.22 [−4.67, 2.24] p=0.86</td><td>21.72 / 17.42</td><td>74.3 / 99.6</td><td>6807</td></tr>
-<tr><td>W8 proj + down 18-33, fp8 KV</td><td>89.67 (87.5/90.5/91.0)</td><td>68.09 (68.9/65.85/69.51)</td><td>0.00 [−2.64, 2.64] p=1.0</td><td>21.44 / 17.13</td><td>77.4 / 100.7</td><td>6427</td></tr>
-<tr><td>W8 trunk, fp8 KV, ctx 1024</td><td>not run</td><td>68.90 (69.51/67.68/69.51)</td><td>+0.81 [−3.05, 4.88] p=0.73</td><td>n/a / 15.63</td><td>n/a / 106.9</td><td>7803</td></tr>
-<tr><td><b>lab reference (bf16), 64+ES / 32+ES</b></td><td><b>87.9 / 88.5</b></td><td><b>70.7 / 70.3</b></td><td></td><td></td><td></td><td></td></tr>
-</table></div>
-<p>The plain gptq rows were measured with fp16 activations; the default is now W4A8. On GSM8K, W4A8 vs gptq is −0.83 [−2.17, 0.5], p=0.42. Every GSM8K result beats the lab number. HumanEval is 1-3 pts under it for every config.</p>
-<p><b>Parity vs the bf16 goldens</b> (teacher-forced argmax agreement, one prompt): W4 RTN 97.8%, W4 GPTQ 98.6% (64 steps) / 97.6% (32 steps), W4A8 98.47% / 96.82%, W8 trunk 99.75%. <b>Context and memory:</b> KV costs about 0.49 MB per token in fp16 and 0.24 MB per token in fp8. A code word hidden in a 3791-token prompt is recalled with the default path, with W4A8 and with fp8 KV.</p>
-</section>
-
+<!-- 8. RUN -->
 <section id="run">
-<h2>5. Build and run</h2>
-<p>Needs nvcc 13.5, cmake and ninja, and a CUDA GPU with sm_89 (that's what I built and measured on).</p>
+<span class="eyebrow">8 · Try it</span>
+<h2>Build and run</h2>
+<p>Needs nvcc 13.5, cmake and ninja, and a CUDA GPU with sm_89 (what I built and measured on).</p>
 <pre><code>cmake -S . -B build -G Ninja &amp;&amp; ninja -C build
 
 # convert bf16 safetensors to the engine file (about 5-10 min, 4.6 GB)
@@ -147,18 +337,43 @@ python tools/flung "..." --no-a8                         # fp16 activations</cod
 <p>Tests: GEMM unit test, kernel parity vs an fp32 CPU reference (<code>tests/parity_layers.py</code>), and golden replay (<code>tests/replay_golden.sh natalia_s64</code>). Full details are in the <a href="https://github.com/ElectricGoal/flung_infer_engine#readme">README</a>.</p>
 </section>
 
+<!-- 9. LIMITS -->
 <section id="limits">
-<h2>6. Limitations and what's not done</h2>
+<span class="eyebrow">9 · Honest edges</span>
+<h2>Limitations and what's not done</h2>
 <ul>
 <li>Built and measured on one GPU (RTX 4060 Laptop, sm_89) with nvcc 13.5. Nothing else is tested.</li>
 <li>The remaining HumanEval gap to the lab number (about 1 pt for W4A8) is not closed. I couldn't test the lab's exact prompt or extraction because they aren't published.</li>
 <li>I haven't run my own bf16 reference on HumanEval-164 × 3 seeds (roughly 8 hours of GPU). It would show whether the engine has more token-incoherence failures than bf16.</li>
-<li>W4 free-run trajectories diverge from bf16 earlier than the W8 control does. Throughput also swings with when the stable-stop rule fires, so tok/s should be judged over many prompts and seeds.</li>
+<li>W4 free-run trajectories diverge from bf16 earlier than the W8 control does. Throughput also swings with when the stable-stop rule fires.</li>
 <li>The largest-context figures (~9.8k with fp8 KV, ~4.7k with fp16) are interpolated, not measured.</li>
 <li>The converter's peak RSS was 11 GB with mmap reads, and I didn't re-measure it after switching to plain reads.</li>
 </ul>
 </section>
+
+<!-- GLOSSARY -->
+<section id="glossary">
+<span class="eyebrow">Reference</span>
+<h2>Glossary</h2>
+<dl class="gloss">
+<div><dt>Token</dt><dd>A chunk of text (a word or part of one) the model reads and writes.</dd></div>
+<div><dt>Forward pass</dt><dd>One run of the whole network over its input. The cost unit of this page.</dd></div>
+<div><dt>Block</dt><dd>128 tokens handled together. The model writes its reply block by block.</dd></div>
+<div><dt>Flow / denoising model</dt><dd>Starts from noise and removes it step by step until words appear.</dd></div>
+<div><dt>KV cache</dt><dd>Stored keys and values for text already read, so it isn't recomputed.</dd></div>
+<div><dt>bf16 / fp16 / fp8</dt><dd>Number formats using 16 or 8 bits per value. Fewer bits, less memory, a little less precision.</dd></div>
+<div><dt>Quantization</dt><dd>Rounding weights to a few levels (here 16 for 4-bit) and storing small indexes.</dd></div>
+<div><dt>W4A8</dt><dd>4-bit weights, 8-bit activations (the numbers flowing between layers).</dd></div>
+<div><dt>GPTQ</dt><dd>A method for choosing the quantized roundings so the layer's output changes as little as possible.</dd></div>
+<div><dt>VRAM</dt><dd>The GPU's own memory. 8 GB on this laptop.</dd></div>
+<div><dt>tok/s</dt><dd>Reply tokens generated per second.</dd></div>
+<div><dt>Seed</dt><dd>Starting value of the random noise. Different seeds give different replies, so I average 3.</dd></div>
+<div><dt>Golden tensors</dt><dd>Recorded numbers from the trusted reference, used as the answer key.</dd></div>
+<div><dt>pass@1</dt><dd>Share of HumanEval problems whose generated code passes all tests on one try.</dd></div>
+</dl>
+</section>
+
 </main>
-<footer>Source: <a href="https://github.com/ElectricGoal/flung_infer_engine">ElectricGoal/flung_infer_engine</a>. All numbers come from <code>RESULTS.md</code>, <code>eval/README.md</code>, <code>PLAN.md</code> and <code>golden/quant/README.md</code> in the repo.</footer>
+<footer><div class="wrap">Source: <a href="https://github.com/ElectricGoal/flung_infer_engine">ElectricGoal/flung_infer_engine</a>. Every number here comes from <code>RESULTS.md</code>, <code>eval/README.md</code>, <code>PLAN.md</code>, <code>SAMPLER_NOTES.md</code> and the golden READMEs in the repo, except the clearly labeled illustrative examples.</div></footer>
 </body>
 </html>
