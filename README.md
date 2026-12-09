@@ -1,5 +1,7 @@
 # flung_infer_engine
 
+Project site: https://electricgoal.github.io/flung_infer_engine/
+
 Minimal C++/CUDA inference engine for `black-forest-labs/flung-8b` (semi-autoregressive flow LM) on an
 RTX 4060 Laptop (8 GB, sm_89). No PyTorch at inference; Python only for the offline converter and the
 tokenizer front end. Design notes: `PLAN.md` (incl. "Engine weight format"), `SAMPLER_NOTES.md`.
