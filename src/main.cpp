@@ -2,7 +2,8 @@
 //              [--max-new 2048] [--ctx 4096] [--end-id 151645] [--noise FILE] [--force FILE] [--step-dump FILE]
 //              [--acc32]  (GEMMs accumulate in fp32; default fp16 per 64-k tile, ~1.3x faster, parity-neutral)
 //              [--kv-fp8] (e4m3 KV cache: half the memory)
-//              [--a8] (W4 trunk linears on int8 tensor cores with per-token int8 activations)
+//              [--no-a8|--a16] (default W4A8: W4 trunk linears on int8 tensor cores with per-token int8
+//              activations; this turns it off. --a8 is accepted as a no-op)
 // Reads one prompt per stdin line as space/comma separated token ids; writes one JSON line per prompt.
 #include <cstring>
 #include <iostream>
@@ -18,13 +19,14 @@ int main(int argc, char** argv) {
   }
   GenConfig cfg;
   int ctx = 4096;
-  bool acc16 = true, kv_fp8 = false, a8 = false;
+  bool acc16 = true, kv_fp8 = false, a8 = true;
   for (int i = 2; i < argc; i++) {
     const std::string a = argv[i];
     if (a == "--acc16") { acc16 = true; continue; }
     if (a == "--acc32") { acc16 = false; continue; }
     if (a == "--kv-fp8") { kv_fp8 = true; continue; }
-    if (a == "--a8") { a8 = true; continue; }
+    if (a == "--a8") { a8 = true; continue; }  // default; kept for old scripts
+    if (a == "--no-a8" || a == "--a16") { a8 = false; continue; }
     if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", a.c_str()); return 2; }
     const char* v = argv[++i];
     if (a == "--steps") cfg.steps = atoi(v);
@@ -47,7 +49,8 @@ int main(int argc, char** argv) {
   }
   try {
     Engine eng(argv[1], ctx, cfg.steps, acc16, kv_fp8, a8);
-    fprintf(stderr, "loaded: weights %.0f MB, VRAM used %.0f MB\n", eng.weights_mb(), eng.vram_used_mb());
+    fprintf(stderr, "loaded: weights %.0f MB, VRAM used %.0f MB, a8 %s\n", eng.weights_mb(), eng.vram_used_mb(),
+            a8 ? "on" : "off");
     std::string line;
     while (std::getline(std::cin, line)) {
       for (char& c : line) if (c == ',') c = ' ';
@@ -64,10 +67,10 @@ int main(int argc, char** argv) {
       for (size_t i = 0; i < r.ids.size(); i++) printf("%s%d", i ? ", " : "", r.ids[i]);
       printf("], \"n_tokens\": %zu, \"blocks\": %d, \"nfe_per_block\": %.3f, \"prompt_tokens\": %zu, "
              "\"prefill_ms\": %.1f, \"decode_ms\": %.1f, \"ms_per_forward\": %.2f, \"tok_s\": %.2f, "
-             "\"peak_vram_mb\": %.0f, \"max_nucleus\": %d, \"nucleus_overflow\": %d, \"seed\": %llu, \"steps\": %d}\n",
+             "\"peak_vram_mb\": %.0f, \"max_nucleus\": %d, \"nucleus_overflow\": %d, \"seed\": %llu, \"steps\": %d, \"a8\": %s}\n",
              r.reply.size(), r.blocks, double(r.forwards) / r.blocks, ids.size(), r.prefill_ms, r.decode_ms,
              r.decode_ms / nfwd, r.reply.size() / (r.decode_ms / 1e3), eng.vram_used_mb(), r.max_nucleus,
-             r.nucleus_overflow, cfg.seed, cfg.steps);
+             r.nucleus_overflow, cfg.seed, cfg.steps, a8 ? "true" : "false");
       fflush(stdout);
     }
   } catch (const std::exception& e) {

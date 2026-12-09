@@ -3,6 +3,8 @@
 All numbers were measured on the owner's laptop: RTX 4060 Laptop 8 GB (sm_89), nvcc 13.5, driver 620.85.02.
 Settings: seed 1973, temperature 0.3, top-p 0.9, stable-stop 4.
 Defaults unless stated: engine `out/flung8b.eng` (W4 g128 GPTQ trunk, W8 head and input projection), fp16 KV, `--ctx 4096`, and fp16-accumulate GEMMs.
+The engine default is now W4A8 (int8 activations, see "Task eval" below). Sections measured before that
+change used fp16 activations: there "default" means what is now `--no-a8`, and `--a8` means today's default.
 The GPU was shared with the reference jobs, and runs were serialized with `flock /tmp/flung-gpu.lock`.
 
 ## Converter (step 1)
@@ -65,7 +67,17 @@ Prompt benchmark (`tests/bench_prompts.sh`, CUDA graphs, seed 1973):
 - A 52-token prompt prefills in ~76 ms.
 - tok/s is dominated by forwards per block, which varies a lot with near-tie flicker in the stop rule (see SAMPLER_NOTES.md).
 
-## W4A8 option (`--a8`)
+## Task eval: W4A8 vs fp16 activations
+The eval, binary d875be46, 64 steps, 3 seeds; HumanEval 164 and GSM8K 200 problems per seed, GPTQ engine.
+
+| activations | HumanEval | tok/s | GSM8K | tok/s | peak VRAM |
+|---|---|---|---|---|---|
+| int8 (`--a8`, now default) | 69.5 | 148 | 88.7 | 104 | 6978 MB |
+| fp16 (`--no-a8`) | 68.1 | 104 | 89.5 | 73 | - |
+
+Quality is within noise either way (+1.4 HumanEval, -0.8 GSM8K); throughput is ~1.4x. So W4A8 is the default.
+
+## W4A8 (default since the task eval; was `--a8`)
 Trunk qkv, proj and mlp0 run per-token int8 activations on int8 tensor cores (`mma.m16n8k32.s8.u8`); mlp2
 stays fp16-dequant (`FLUNG_A8_MASK`, default 7). The head stays W8.
 
@@ -255,5 +267,5 @@ Natalia teacher-forced argmax agreement:
 ## Known gaps
 - W4 quality: free-run trajectories diverge from bf16 earlier than the W8 control does.
 - FP8 KV scales (per-row, 0a205fd) show no measurable parity effect vs unscaled on natalia in any engine tested.
-- `--a8` is opt-in: it costs ~0.1-0.8 pt of teacher-forced agreement on one golden prompt. It has not been run through the task eval.
+- W4A8 (default) costs ~0.1-0.8 pt of teacher-forced agreement on one golden prompt; the task eval shows no quality loss.
 - Converter peak RSS was 11 GB with mmap reads; it was not re-measured after the switch to plain reads.
