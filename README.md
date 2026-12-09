@@ -1,56 +1,122 @@
 # flung_infer_engine
 
-Project site: https://electricgoal.github.io/flung_infer_engine/
+A small C++/CUDA inference engine for [FLUNG 8B](https://huggingface.co/black-forest-labs/flung-8b), a semi-autoregressive flow language model. It shrinks the 18 GB bf16 checkpoint to a 4.61 GB engine file and runs it on an 8 GB RTX 4060 Laptop GPU. There is no PyTorch at inference; Python is only used for the offline converter and the tokenizer front end.
 
-Minimal C++/CUDA inference engine for `black-forest-labs/flung-8b` (semi-autoregressive flow LM) on an
-RTX 4060 Laptop (8 GB, sm_89). No PyTorch at inference; Python only for the offline converter and the
-tokenizer front end. Design notes: `PLAN.md` (incl. "Engine weight format"), `SAMPLER_NOTES.md`.
-Measured numbers: `RESULTS.md`.
+Project site (visual explainer): <https://electricgoal.github.io/flung_infer_engine/>
 
-## Layout
-- `tools/convert.py`: bf16 safetensors -> `out/flung8b.eng` (W4 g128 trunk, W8 head and input proj, fp16
-  normalized embed, precomputed modulation tables per (steps, step)). `tools/check_convert.py` checks it.
-- `src/`: runtime. `gemm.cu` (quantized tensor-core GEMM at M=128), `attn.cu` (flash attention, fp16 or
-  fp8 KV), `ops.cu` (adaLN/LN, QK-RMSNorm+RoPE, SwiGLU, residual gates), `sampler.cu` (Philox noise, SDE
-  backtrack, sparse top-p clean estimate with dense fallback), `engine.cu` (load, forward as CUDA graphs,
-  the `generation_flung.py` loop), `main.cpp` (binary `flung_engine`).
-- `tools/flung`: CLI (Qwen3 chat template via `tokenizers` + jinja2, as `render()`).
-- `tests/`: GEMM unit test, kernel parity vs an fp32 CPU reference, golden replay vs the bf16 dumps,
-  benchmark and profiling helpers.
+## Headline numbers
 
-## Build and run (on the laptop, from ~/Workspace/flung_infer_engine)
+RTX 4060 Laptop 8 GB, 64 steps, 3 seeds, default W4A8 engine. Full tables are in [RESULTS.md](RESULTS.md) and [eval/README.md](eval/README.md).
+
+| | Engine | Lab bf16 |
+|---|---|---|
+| GSM8K (200 problems) | 88.7 | 87.9 |
+| HumanEval (164 problems) | 69.5 | 70.7 |
+| Speed, GSM8K / HumanEval prompts | 104 / 148 tok/s | n/a |
+| Peak VRAM during eval | 6978 MB | does not fit in 8 GB |
+| Context | ~4.7k tokens (fp16 KV), ~9.8k (`--kv-fp8`) | n/a |
+
+The context figures are interpolated under a 7.3 GB budget, not measured. tok/s varies a lot per prompt; see [RESULTS.md](RESULTS.md).
+
+## Requirements
+
+- NVIDIA GPU with sm_89 (built and measured on an RTX 4060 Laptop only), nvcc 13.5, CMake, Ninja.
+- Python with `torch`, `numpy`, `safetensors`, `tokenizers` and `jinja2` for the converter and `tools/flung`. Versions I used are pinned under [Pinned versions](#pinned-versions).
+- About 18 GB of disk for the bf16 checkpoint, 4.6 GB for the engine file.
+
+## Quick start
+
 ```sh
-export PATH=~/Workspace/relay/toolchain/env/bin:$PATH        # nvcc 13.5, cmake, ninja
+# 1. build
 cmake -S . -B build -G Ninja && ninja -C build
-.venv/bin/python tools/convert.py models/flung-8b out/flung8b.eng --gptq golden/quant/gptq  # ~5-10 min, 4.6 GB; omit --gptq for RTN
-.venv/bin/python tools/check_convert.py models/flung-8b out/flung8b.eng # lossless-part checks
-.venv/bin/python tools/flung "What is the capital of France?"            # steps 64, seed 1973
-.venv/bin/python tools/flung "..." --steps 32                            # faster, same quality per the lab
+
+# 2. get the model (CC BY-NC 4.0) into models/flung-8b
+huggingface-cli download black-forest-labs/flung-8b --local-dir models/flung-8b
+
+# 3. convert bf16 safetensors -> engine file (~5-10 min, 4.6 GB)
+python tools/convert.py models/flung-8b out/flung8b.eng --gptq golden/quant/gptq   # omit --gptq for RTN
+python tools/check_convert.py models/flung-8b out/flung8b.eng                       # lossless-part checks
+
+# 4. run
+python tools/flung "What is the capital of France?"
+python tools/flung "..." --steps 32 --kv-fp8
 ```
-The default is W4A8: trunk qkv/proj/mlp0 run with per-token int8 activations, ~25-30% faster per forward and
-~40% more tok/s on the task eval at equal quality (see RESULTS.md). `--no-a8` (alias `--a16`) goes back to
-fp16 activations; `--a8` is still accepted and does nothing.
-`--kv-fp8` halves KV memory, giving ~9.8k context in 7.3 GB instead of ~4.7k.
-`tools/flung` passes these flags through. It prints the reply and a stats line (tok/s, forwards/block, ms/forward, peak VRAM).
-Raw engine: `build/flung_engine out/flung8b.eng [--steps 64|32] [--seed N] [--max-new N] [--ctx N]
-[--acc32] [--kv-fp8] [--no-a8] < ids.txt` (one prompt of token ids per line, JSON result per line).
 
-From the Mac repo: `FLUNG_HOST=user@host ./sync.sh 'ninja -C build'` rsyncs (excluding models/, golden/, eval/, env/, .venv/)
-and runs a command on the laptop (`FLUNG_HOST` is required; optional `FLUNG_REMOTE_PATH` sets the remote `PATH`).
+`golden/quant/gptq/` (the GPTQ weights) is not in the repo because of its size. Without `--gptq` the converter uses plain round-to-nearest W4, which is lower quality (see [RESULTS.md](RESULTS.md)).
 
-## Tests
+`tools/flung` prints the reply and a stats line (tok/s, forwards per block, ms per forward, peak VRAM). Flags it does not know are passed to the engine.
+
+| Flag | Default | Effect |
+|---|---|---|
+| `--steps N` | 64 | Denoising steps per block. 32 is faster at similar quality per the lab. |
+| `--seed N` | 1973 | RNG seed. |
+| `--max-new N` | 2048 | Maximum new tokens. |
+| `--ctx N` | 4096 | Context length to allocate. |
+| `--kv-fp8` | off | fp8 KV cache: halves KV memory, so ~9.8k context instead of ~4.7k. |
+| `--no-a8` (alias `--a16`) | W4A8 on | Use fp16 activations instead of int8. `--a8` is accepted and does nothing. |
+| `--acc32` | fp16 accumulate | fp32 accumulation in the GEMMs (slower). |
+
+The raw engine takes more options (`--stable-stop`, `--temperature`, `--top-p`, `--end-id`, ...), see `src/main.cpp`:
+
 ```sh
-.venv/bin/python tests/make_gemm_case.py out/g4.bin 3584 3584 4 && build/test_gemm out/g4.bin 4 1
-FLUNG_DUMP=out/dump.bin build/flung_engine out/flung8b.eng --max-new 1 < ids.txt   # per-layer dump
-.venv/bin/python tests/parity_layers.py models/flung-8b out/flung8b.eng out/dump.bin "$(cat ids.txt)"
-tests/replay_golden.sh natalia_s64 [engine file] [engine args]  # vs golden/<run> (teacher-forced + free)
-FLUNG_PROFILE=1 build/flung_engine out/flung8b.eng < ids.txt   # per-op ms per forward
-tests/a8_gemm_check.sh                                         # W4A8 GEMM vs reference + speed
-tests/long_context.sh 150 [--no-a8|--kv-fp8]                      # needle in a ~3.8k-token prompt
+build/flung_engine out/flung8b.eng [--steps 64|32] [--seed N] [--max-new N] [--ctx N] \
+    [--acc32] [--kv-fp8] [--no-a8] < ids.txt   # one prompt of token ids per line, one JSON result per line
 ```
-The test scripts pass extra args to `flung_engine`, so they run W4A8 unless given `--no-a8`.
-GPU jobs on the shared laptop run under `flock /tmp/flung-gpu.lock`.
+
+**Remote build.** If the GPU box is a different machine, `FLUNG_HOST=user@host ./sync.sh 'ninja -C build'` rsyncs the repo (without models, golden, eval, venvs) and runs the command there. `FLUNG_REMOTE_PATH` optionally sets the remote `PATH`.
+
+## How it works
+
+- **4-bit trunk.** Trunk weights are W4 with group size 128 (GPTQ), the head and input projection are W8. This is what takes 18 GB down to 4.61 GB.
+- **Int8 activations (W4A8).** qkv, proj and mlp0 run per-token int8 activations on int8 tensor cores; mlp2 stays fp16 because of outlier channels. About 1.4x the throughput at equal quality.
+- **Precomputed modulation.** The time-conditioning tables are computed once per (steps, step) at conversion time and stored in the engine file.
+- **Pre-normalized fp16 embedding**, stored in the file.
+- **fp8 KV cache** (optional) to stretch context, since the KV cache is what limits it on 8 GB.
+- **CUDA graphs** for the forward pass, and a sampler on the GPU (Philox noise, SDE backtrack, sparse top-p clean estimate with dense fallback).
+
+Details and diagrams are on the [project site](https://electricgoal.github.io/flung_infer_engine/); design notes are in [PLAN.md](PLAN.md) and [SAMPLER_NOTES.md](SAMPLER_NOTES.md).
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/` | CUDA/C++ runtime: GEMMs (`gemm.cu`, `gemm_a8.cu`), attention, ops, sampler, engine, `main.cpp` (`flung_engine`) |
+| `tools/` | `convert.py` (checkpoint -> engine file), `check_convert.py`, `flung` (chat CLI) |
+| `tests/` | GEMM unit test, kernel parity, golden replay, benchmarks and profiling helpers |
+| `eval/` | GSM8K / HumanEval harness and recorded results, see [eval/README.md](eval/README.md) |
+| `ref/` | Python bf16 reference, quantization study and recipe generators |
+| `golden/` | Recorded bf16 reference runs (noise, per-step and per-layer dumps) and quantization data |
+| `recipes/` | Mixed-precision recipes |
+| `docs/` | Source of the project site (GitHub Pages) |
+| `sync.sh` | Remote build helper (see above) |
+
+## Testing and evaluation
+
+```sh
+python tests/make_gemm_case.py out/g4.bin 3584 3584 4 && build/test_gemm out/g4.bin 4 1   # GEMM unit test
+FLUNG_DUMP=out/dump.bin build/flung_engine out/flung8b.eng --max-new 1 < ids.txt          # per-layer dump
+python tests/parity_layers.py models/flung-8b out/flung8b.eng out/dump.bin "$(cat ids.txt)" # parity vs fp32 CPU reference
+tests/replay_golden.sh natalia_s64          # replay vs golden/<run> (teacher-forced + free)
+tests/a8_gemm_check.sh                      # W4A8 GEMM vs reference + speed
+tests/long_context.sh 150 [--no-a8|--kv-fp8]  # needle in a ~3.8k-token prompt
+FLUNG_PROFILE=1 build/flung_engine out/flung8b.eng < ids.txt                              # per-op ms per forward
+```
+
+Test scripts pass extra args to `flung_engine`, so they run W4A8 unless given `--no-a8`. The task evals (GSM8K, HumanEval, 3 seeds, paired comparisons) are documented in [eval/README.md](eval/README.md); results are in [RESULTS.md](RESULTS.md).
+
+## Limitations
+
+- Built and measured on one GPU (RTX 4060 Laptop, sm_89) with nvcc 13.5. Nothing else is tested.
+- HumanEval is about 1 pt under the lab number for W4A8. The lab's exact prompt and extraction are not published, so I could not close the gap.
+- W4 free-run trajectories diverge from bf16 earlier than a W8 trunk does, and throughput swings with when the stable-stop rule fires.
+- I have not run my own bf16 reference on HumanEval-164 x 3 seeds.
 
 ## Pinned versions
-nvcc 13.5 (CUDA UMD 13.5, driver 620.85.02), torch 2.15.0+cu132 / tokenizers 0.23.3 / jinja2 3.1.6 in
-`.venv` (Python 3.14), model sha256 `44328d16...a43e`, default seed 1973.
+
+nvcc 13.5 (CUDA UMD 13.5, driver 620.85.02), torch 2.15.0+cu132, tokenizers 0.23.3, jinja2 3.1.6 (Python 3.14), model sha256 `44328d16...a43e`, default seed 1973.
+
+## License and attribution
+
+- Model weights: FLUNG 8B by Black Forest Labs, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). They are not redistributed here.
+- Tokenizer: Qwen3's, Apache 2.0.
+- Paper: Abdessaied et al., *Towards Training Your Language Flow Model from Scratch*, 2026, arXiv:2612.06003.
