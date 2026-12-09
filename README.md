@@ -4,7 +4,7 @@ A small C++/CUDA inference engine for [FLUNG 8B](https://huggingface.co/black-fo
 
 Project site (visual explainer): <https://electricgoal.github.io/flung_infer_engine/>
 
-Pre-converted engine files: <https://huggingface.co/ElectricGoal/flung-8b-engine> (skip steps 2 and 3 below).
+Ready-to-use engine files (no conversion needed): <https://huggingface.co/ElectricGoal/flung-8b-engine>, see [Quick start](#quick-start).
 
 ## Headline numbers
 
@@ -24,36 +24,49 @@ The context figures are interpolated under a 7.3 GB budget, not measured. tok/s 
 
 - NVIDIA GPU with sm_89 (built and measured on an RTX 4060 Laptop only), nvcc 13.5, CMake, Ninja.
 - Python with `torch`, `numpy`, `safetensors`, `tokenizers` and `jinja2` for the converter and `tools/flung`. Versions I used are pinned under [Pinned versions](#pinned-versions).
-- About 18 GB of disk for the bf16 checkpoint, 4.6 GB for the engine file.
+- Disk: 4.6 GB for the engine file, plus 18 GB for the original bf16 model if you convert it yourself (Option B).
 
 ## Quick start
 
-**Shortcut:** download a ready engine file instead of converting:
+Three steps: build the engine, get an engine file, run it.
+
+### Step 1. Build the engine
 
 ```sh
-hf download ElectricGoal/flung-8b-engine flung8b_gptq.eng --local-dir out && mv out/flung8b_gptq.eng out/flung8b.eng
+cmake -S . -B build -G Ninja && ninja -C build
+```
+
+### Step 2. Get the engine file
+
+You need `out/flung8b.eng` (the quantized model) and the tokenizer in `models/flung-8b/`. Pick **one** option.
+
+**Option A: download it (recommended, about 4.6 GB, no conversion)**
+
+```sh
+hf download ElectricGoal/flung-8b-engine flung8b_gptq.eng --local-dir out
+mv out/flung8b_gptq.eng out/flung8b.eng
 hf download ElectricGoal/flung-8b-engine tokenizer.json tokenizer_config.json --local-dir models/flung-8b
 ```
 
-Or build everything yourself:
+**Option B: convert it yourself from the original model (18 GB download, then 5-10 min)**
 
 ```sh
-# 1. build
-cmake -S . -B build -G Ninja && ninja -C build
+# download the original bf16 model (CC BY-NC 4.0) into models/flung-8b
+hf download black-forest-labs/flung-8b --local-dir models/flung-8b
 
-# 2. get the model (CC BY-NC 4.0) into models/flung-8b
-huggingface-cli download black-forest-labs/flung-8b --local-dir models/flung-8b
-
-# 3. convert bf16 safetensors -> engine file (~5-10 min, 4.6 GB)
+# convert it to the engine file, then check the result
 python tools/convert.py models/flung-8b out/flung8b.eng --gptq golden/quant/gptq   # omit --gptq for RTN
-python tools/check_convert.py models/flung-8b out/flung8b.eng                       # lossless-part checks
-
-# 4. run
-python tools/flung "What is the capital of France?"
-python tools/flung "..." --steps 32 --kv-fp8
+python tools/check_convert.py models/flung-8b out/flung8b.eng
 ```
 
-`golden/quant/gptq/` (the GPTQ weights) is not in the repo because of its size. Without `--gptq` the converter uses plain round-to-nearest W4, which is lower quality (see [RESULTS.md](RESULTS.md)).
+For Option B: `golden/quant/gptq/` (the GPTQ weights) is not in the repo because of its size. Without `--gptq` the converter uses plain round-to-nearest W4, which is lower quality (see [RESULTS.md](RESULTS.md)). Option A already uses GPTQ.
+
+### Step 3. Run
+
+```sh
+python tools/flung "What is the capital of France?"
+python tools/flung "..." --steps 32 --kv-fp8      # faster, longer context
+```
 
 `tools/flung` prints the reply and a stats line (tok/s, forwards per block, ms per forward, peak VRAM). Flags it does not know are passed to the engine.
 
