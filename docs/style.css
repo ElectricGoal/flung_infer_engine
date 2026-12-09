@@ -177,3 +177,5 @@ footer{margin-top:4rem;padding:2rem 0 3rem;border-top:1px solid var(--line);colo
 .key i.l.d{border-left-style:dashed}
 .key i.sw,.key i.dm,.key i.ds{display:inline-block}
 .cbar.c{background:var(--coral)}
+.lay i{aspect-ratio:auto;height:16px}
+.stat b{font-size:1.7rem}

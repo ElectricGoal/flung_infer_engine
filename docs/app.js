@@ -81,7 +81,7 @@
     var cls = o.cls || ['', 'a'];
     rows.forEach(function (r) {
       var two = r.vals.length > 1, row = h('div', 'crow');
-      row.appendChild(h('div', 'cl', '<span>' + r.label + '</span><span>' + r.vals.map(function (v) { return v == null ? 'n/a' : v + (o.unit || ''); }).join(' / ') + '</span>'));
+      row.appendChild(h('div', 'cl', '<span>' + r.label + '</span><span>' + r.vals.map(function (v) { return v == null ? 'n/a' : (o.dec ? v.toFixed(1) : v) + (o.unit || ''); }).join(' / ') + '</span>'));
       var tr = h('div', 'ctrack' + (two ? ' two' : ''));
       r.vals.forEach(function (v, k) {
         if (v == null) return;
@@ -131,7 +131,7 @@
       { label: 'mlp2 GEMM', vals: [10.0, 9.4] }, { label: 'head GEMM', vals: [4.8, 4.3] },
       { label: 'proj GEMM', vals: [4.1, 3.0] }, { label: 'sampler', vals: [3.1, 3.7] },
       { label: 'attention', vals: [1.1, null] }, { label: 'element-wise', vals: [3.5, null] }
-    ], { max: 22, cls: ['c', ''], axis: ['0 ms', '22 ms'] });
+    ], { max: 22, dec: true, cls: ['c', ''], axis: ['0 ms', '22 ms'] });
   }
   if ((c = $('speedup'))) {
     barChart(c, [{ label: 'ms per forward (lower is better)', vals: [59, 43.4], max: 60 }].map(function (r) { return r; }), { max: 60, cls: ['c', ''] });
