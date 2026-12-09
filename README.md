@@ -17,8 +17,9 @@ NVIDIA RTX 4060 (8 GB VRAM), 16 GB RAM, 64 steps, 3 seeds, default W4A8 engine. 
 | Speed, GSM8K / HumanEval prompts | 104 / 148 tok/s | n/a |
 | Peak VRAM during eval | 6978 MB | does not fit in 8 GB |
 | Context | ~4.7k tokens (fp16 KV), ~9.8k (`--kv-fp8`) | n/a |
+| Reliable recall | ~4k tokens | ~4k tokens (same failures) |
 
-The context figures are interpolated under a 7.3 GB budget, not measured. tok/s varies a lot per prompt; see [RESULTS.md](RESULTS.md).
+The context figures are interpolated under a 7.3 GB budget, not measured. Longer prompts fit, but past ~4k tokens the model itself stops using early text well: a fact hidden near the start of an 8k prompt is missed, while one near the end is found. The original bf16 model fails the same prompts, so this is a model limit, not the quantization (details in [RESULTS.md](RESULTS.md#recall-quality-past-4k-tokens)). tok/s varies a lot per prompt; see [RESULTS.md](RESULTS.md).
 
 ## Requirements
 

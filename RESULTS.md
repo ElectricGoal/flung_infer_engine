@@ -129,6 +129,29 @@ any numeric change (one seed here). Judge tok/s over many prompts and seeds, not
   - `--a8`: prefill 1125 ms, peak 7230 MB.
   - `--kv-fp8`: prefill 1851 ms, peak 6041 MB.
 
+### Recall quality past 4k tokens
+Default W4A8 engine with `--kv-fp8`, 64 steps, seed 1973. A passphrase ("MAGNOLIA-nn") is hidden at 10%, 50% or 90%
+of unrelated filler (GSM8K test questions), then asked for. "Multi" hides four similar passphrases and asks for one.
+
+| Prompt | Start (10%) | Middle (50%) | End (90%) | Multi | Peak VRAM |
+|---|---|---|---|---|---|
+| ~2k | exact | exact | exact | exact | 5523 MB |
+| ~4k | misspelled | exact | exact | exact | 6031 MB |
+| ~6k | missed | misspelled | exact | misspelled | 6538 MB |
+| ~8k | missed | missed | exact | missed | 7012 MB |
+| ~9.5k | missed | missed | exact | missed | 7394 MB |
+| ~11k | missed | missed | exact | wrong one | 7771 MB |
+
+- "Misspelled" means the right number with a garbled word (for example "AGNOLIA-15"). "Missed" means the model
+  replied that the passphrase is not in the text.
+- GSM8K, first 20 problems: 16/20 with no filler, 13/20 with ~8k tokens of filler before the question
+  (3 lost, none gained; a small sample).
+- bf16 reference (`ref/stream_model.py`) on six of these prompts: it misses the same 8k start, middle and multi
+  prompts, finds the 8k end one, and gives the same near-misses at 4k start and 6k middle ("MAGOLIA-15",
+  "MAGOLIA-62"). The loss comes from the model, not from W4 weights or the fp8 KV cache.
+- In practice: dependable to ~4k tokens, usable with slips to ~6k, and past that only the most recent few
+  thousand tokens are really used. The model card does not state the training context length.
+
 ## Mixed-precision engine (`out/flung8b_mix05.eng`)
 
 ### Recipe

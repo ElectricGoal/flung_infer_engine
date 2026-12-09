@@ -37,7 +37,7 @@
 <div class="stat"><b>104 tok/s</b><span>on GSM8K prompts, 64 steps, W4A8</span></div>
 <div class="stat"><b>88.7 · 69.5</b><span>GSM8K · HumanEval accuracy (3-seed mean)</span></div>
 <div class="stat"><b>6978 MB</b><span>peak VRAM during the eval</span></div>
-<div class="stat"><b>~9.8k</b><span>tokens of context with an fp8 KV cache in 7.3 GB</span></div>
+<div class="stat"><b>~9.8k</b><span>tokens of context with an fp8 KV cache in 7.3 GB (reliable recall ~4k)</span></div>
 </div>
 <p class="cap">Accuracy is the mean of 3 seeds on GSM8K-200 and HumanEval-164. The lab's published bf16 numbers for the same sampler are 87.9 (GSM8K) and 70.7 (HumanEval). Words like <em>tok/s</em>, <em>bf16</em> and <em>KV cache</em> are in the <a href="#glossary">glossary</a>.</p>
 </header>
@@ -131,6 +131,7 @@
 <p style="margin-top:0">Measured device-wide VRAM with the weights loaded, no other process running. Longer text needs more KV cache.</p>
 <div class="chart" id="vram"></div>
 <p class="cap">fp16 KV at 8192 tokens does not fit in 8 GB. Largest context under the 7.3 GB budget (interpolated, not measured): ~4.7k with fp16 KV, ~9.8k with fp8 KV. The weights alone take 4565 MB.</p>
+<p class="cap"><b>Fitting is not the same as reading.</b> I hid a passphrase in long text and asked for it back. Up to ~4k tokens it's found anywhere. At ~6k one near the start is missed, and from ~8k up only facts near the end are found (tested to ~11k, 7.8 GB peak). The original bf16 model misses the same ones, so this is the model's limit, not my compression. With 8k tokens of unrelated text in front, GSM8K went from 16/20 to 13/20 on a small sample.</p>
 </div>
 </section>
 
@@ -347,6 +348,7 @@ python tools/flung "..." --no-a8                         # fp16 activations</cod
 <li>I haven't run my own bf16 reference on HumanEval-164 × 3 seeds (roughly 8 hours of GPU). It would show whether the engine has more token-incoherence failures than bf16.</li>
 <li>W4 free-run trajectories diverge from bf16 earlier than the W8 control does. Throughput also swings with when the stable-stop rule fires.</li>
 <li>The largest-context figures (~9.8k with fp8 KV, ~4.7k with fp16) are interpolated, not measured.</li>
+<li>Reliable recall is about 4k tokens. Longer prompts run, but the model (bf16 too) mostly uses only the last few thousand tokens.</li>
 <li>The converter's peak RSS was 11 GB with mmap reads, and I didn't re-measure it after switching to plain reads.</li>
 </ul>
 </section>
