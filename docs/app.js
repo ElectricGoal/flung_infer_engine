@@ -191,4 +191,91 @@
       io.observe(lr);
     } else run();
   }
+  /* ---------- 5. architecture notes + optimization walkthrough (numbers from RESULTS.md, README.md, PLAN.md) ---------- */
+  var archSvg = $('arch-svg'), archNote = $('arch-note');
+  if (archSvg && archNote) {
+    var showNote = function (e) {
+      var g = e.target.closest && e.target.closest('.part');
+      var t = g && g.querySelector('title');
+      if (t) archNote.textContent = t.textContent;
+    };
+    ['mouseover', 'focusin', 'click'].forEach(function (ev) { archSvg.addEventListener(ev, showNote); });
+  }
+  var tsvg = $('t-svg');
+  if (archSvg && tsvg) {
+    var clone = archSvg.cloneNode(true);
+    clone.removeAttribute('id'); clone.removeAttribute('aria-labelledby'); clone.setAttribute('aria-hidden', 'true');
+    Array.prototype.forEach.call(clone.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+    Array.prototype.forEach.call(clone.querySelectorAll('[tabindex]'), function (x) { x.removeAttribute('tabindex'); });
+    tsvg.appendChild(clone);
+    var parts = {};
+    Array.prototype.forEach.call(clone.querySelectorAll('.part'), function (g) { parts[g.getAttribute('data-k')] = g; });
+    // gauge: [label, max]; per step: [bar value or null, shown text, note]
+    var G = [['Weights', 18], ['Per forward', 60], ['Speed', 150], ['HumanEval', 100], ['Context', 10000], ['Fwd/block', 64]];
+    var D = '–';
+    var steps = [
+      { t: 'The original model in bf16', x: 'The checkpoint is 18 GB in bf16. My GPU has 8 GB of VRAM, so as it ships it does not even load. The lab\'s published bf16 scores are the bar I have to match.',
+        hot: [], g: [[18, '18 GB', 'does not fit in 8 GB'], [null, D, ''], [null, D, ''], [70.7, '70.7', 'GSM8K 87.9 (lab, bf16)'], [null, D, ''], [null, D, '']] },
+      { t: 'Precompute the modulation', x: 'The adaLN shift, scale and gate depend only on the step number, not on the tokens. So I compute them once, offline, for every step: 2.62B parameters (29% of the model) leave the GPU, replaced by a table of about 94 MB for 64 steps.',
+        hot: ['mod', 'ln1', 'ln2', 'proj', 'mlp2'], g: [[null, '−2.62B params', 'table ~94 MB for 64 steps'], [null, D, ''], [null, D, ''], [null, D, ''], [null, D, ''], [null, D, '']] },
+      { t: '4-bit trunk (GPTQ), 8-bit head', x: 'qkv, proj, mlp0 and mlp2 in every block are rounded to 4 bits in groups of 128 with GPTQ. The output head and input projection stay at 8 bits, because a 4-bit head hurt agreement with bf16. The engine file is 4.61 GB.',
+        hot: ['qkv', 'proj', 'mlp0', 'mlp2', 'trunk'], keep: ['head', 'inproj'], g: [[4.61, '4.61 GB', 'engine file; 4565 MB in VRAM'], [59, '~59 ms', 'fp16 activations'], [104, '104 tok/s', 'HumanEval prompts; GSM8K 73 tok/s'], [68.1, '68.1', 'GSM8K 89.5'], [4700, '~4.7k', 'tokens in 7.3 GB, fp16 KV cache'], [null, D, '']] },
+      { t: 'Int8 activations (W4A8)', x: 'qkv, proj and mlp0 now also take 8-bit activations, so they run on int8 tensor cores. mlp2 stays fp16 because its input has outlier channels. A forward drops from ~59 to 43.4 ms, about 1.4× the throughput, with quality within noise.',
+        hot: ['qkv', 'proj', 'mlp0'], keep: ['mlp2'], g: [[4.61, '4.61 GB', 'engine file'], [43.4, '43.4 ms', 'was ~59 ms'], [148, '148 tok/s', 'HumanEval prompts; GSM8K 104 tok/s'], [69.5, '69.5', 'GSM8K 88.7'], [4700, '~4.7k', 'tokens in 7.3 GB, fp16 KV cache'], [null, D, '']] },
+      { t: 'fp8 KV cache (optional)', x: 'The KV cache is what limits context on 8 GB. Storing it as 8-bit floats halves it, from ~0.49 to ~0.24 MB per token, so the context that fits grows from ~4.7k to ~9.8k tokens.',
+        hot: ['kv', 'attn', 'clean'], g: [[4.61, '4.61 GB', 'engine file'], [null, D, ''], [null, D, ''], [null, D, ''], [9800, '~9.8k', 'tokens in 7.3 GB, fp8 KV (was ~4.7k)'], [null, D, '']] },
+      { t: 'CUDA graphs and a GPU sampler', x: 'Every step has the same shape, so the whole forward is captured once as a CUDA graph and launched as one unit. The sampler runs on the GPU too, and the clean estimate gathers only the few embedding rows inside the top-p nucleus, with a full multiply as fallback.',
+        hot: ['trunk', 'head', 'sampler', 'inproj'], g: [[4.61, '4.61 GB', 'engine file'], [null, D, ''], [null, D, ''], [null, D, ''], [null, D, ''], [null, D, '']] },
+      { t: 'Stable-stop: fewer forwards per block', x: 'A block may take up to 64 steps, but it stops as soon as the argmax of the whole block has not changed for 4 steps in a row. At the default settings that is about 26.7 forwards per block instead of 64.',
+        hot: ['sampler', 'stop'], keep: ['clean'], g: [[4.61, '4.61 GB', 'engine file'], [null, D, ''], [null, D, ''], [null, D, ''], [null, D, ''], [26.7, '~26.7', 'instead of up to 64, at 64 steps']] }
+    ];
+    var gEl = $('t-gauges'), bars = [];
+    G.forEach(function (gd, gi) {
+      var row = h('div', 'crow');
+      var lab = h('div', 'cl'); var name = h('span'); name.textContent = gd[0]; var val = h('span'); lab.appendChild(name); lab.appendChild(val);
+      var tr = h('div', 'ctrack'); var bar = h('div', 'cbar'); bar.style.setProperty('--w', '0%'); tr.appendChild(bar);
+      if (gi === 0) { var r = h('div', 'ref'); r.style.left = (8 / 18 * 100) + '%'; r.title = '8 GB VRAM'; tr.appendChild(r); }
+      var sm = h('small');
+      row.appendChild(lab); row.appendChild(tr); row.appendChild(sm); gEl.appendChild(row);
+      bars.push({ val: val, bar: bar, sm: sm, max: gd[1] });
+    });
+    var cur = 0, timer = null, playBtn = $('t-play');
+    var show = function (i) {
+      cur = Math.max(0, Math.min(steps.length - 1, i));
+      var st = steps[cur];
+      $('t-step').textContent = 'Step ' + (cur + 1) + ' of ' + steps.length;
+      $('t-title').textContent = st.t; $('t-text').textContent = st.x;
+      clone.classList.toggle('on', st.hot.length > 0);
+      Object.keys(parts).forEach(function (k) {
+        parts[k].classList.toggle('hot', st.hot.indexOf(k) >= 0);
+        parts[k].classList.toggle('keep', (st.keep || []).indexOf(k) >= 0);
+      });
+      st.g.forEach(function (v, k) {
+        var b = bars[k];
+        b.val.textContent = v[1]; b.sm.textContent = v[2];
+        b.bar.style.setProperty('--w', (v[0] == null ? 0 : pct(v[0], 0, b.max)) + '%');
+        b.bar.className = 'cbar' + (k === 0 && v[0] > 8 ? ' c' : '');
+      });
+      var first = st.hot.length && parts[st.hot[0]];
+      if (first && tsvg.scrollWidth > tsvg.clientWidth) { // narrow screens: bring the first lit part into view
+        var x = first.getBoundingClientRect().left - tsvg.getBoundingClientRect().left + tsvg.scrollLeft - 16;
+        tsvg.scrollTo({ left: x, behavior: reduce ? 'auto' : 'smooth' });
+      }
+      $('t-prev').disabled = cur === 0; $('t-next').disabled = cur === steps.length - 1;
+    };
+    var stop = function () { clearInterval(timer); timer = null; playBtn.textContent = '▶ Play'; playBtn.setAttribute('aria-pressed', 'false'); };
+    playBtn.addEventListener('click', function () {
+      if (timer) { stop(); return; }
+      if (cur === steps.length - 1) show(0);
+      playBtn.textContent = '❚❚ Pause'; playBtn.setAttribute('aria-pressed', 'true');
+      timer = setInterval(function () { show(cur + 1); if (cur >= steps.length - 1) stop(); }, 4000);
+    });
+    $('t-prev').addEventListener('click', function () { stop(); show(cur - 1); });
+    $('t-next').addEventListener('click', function () { stop(); show(cur + 1); });
+    $('tour').addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { stop(); show(cur + 1); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft') { stop(); show(cur - 1); e.preventDefault(); }
+    });
+    show(0);
+  }
 })();

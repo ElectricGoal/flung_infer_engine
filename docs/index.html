@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>flung_infer_engine: an 18 GB model on an 8 GB laptop GPU</title>
 <meta name="description" content="A visual walkthrough of how I built a minimal C++/CUDA inference engine for the FLUNG 8B flow language model, and how I checked it.">
-<link rel="stylesheet" href="style.css?v=202612101530">
+<link rel="stylesheet" href="style.css?v=202612101800">
 <script>(function(){var m=/[?&]look=(paper|xp)(&|$)/.exec(location.search),l=m&&m[1];try{if(l)localStorage.setItem('look',l);else l=localStorage.getItem('look')}catch(e){}if(l==='paper')document.documentElement.setAttribute('data-look','paper')})();</script>
-<script src="app.js?v=202612101530" defer></script>
+<script src="app.js?v=202612101800" defer></script>
 </head>
 <body>
 <button type="button" id="look" class="look" aria-pressed="false"><span class="to-paper">Paper view</span><span class="to-xp">XP view</span></button>
@@ -87,6 +87,53 @@
 <li>When the predicted words are stable for 4 steps, I keep them, write that block into the KV cache, and start the next block.</li>
 </ol>
 <p class="cap">Under the hood: 34 FLUX-style adaLN blocks, d=3584, 56 heads of 64, QK-RMSNorm, RoPE, SwiGLU with hidden size 9600. Temperature 0.3 and top-p 0.9 only shape the hint fed to the next step; the committed words are a plain argmax.</p>
+</div>
+<div class="card" id="arch-card">
+<h3>The architecture, one picture</h3>
+<p style="margin-top:0">How one reply block flows through FLUNG 8B in my engine. Hover or tap a part for a short note.</p>
+<div class="archbox">
+<svg id="arch-svg" class="arch" viewBox="0 0 760 690" role="img" aria-labelledby="arch-t">
+<title id="arch-t">FLUNG 8B: a 128-token reply block starts as noise, goes through the input projection, 34 transformer blocks, the output head and the sampler, and loops up to 64 steps until the words are stable; a clean pass then writes the block into the KV cache.</title>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker></defs>
+<g class="lines">
+<path class="ln" d="M180 64V82" marker-end="url(#ah)"/><path class="ln" d="M180 134V144" marker-end="url(#ah)"/><path class="ln" d="M180 304V322" marker-end="url(#ah)"/><path class="ln" d="M180 374V392" marker-end="url(#ah)"/><path class="ln" d="M180 464V482" marker-end="url(#ah)"/><path class="ln" d="M180 540V558" marker-end="url(#ah)"/><path class="ln" d="M180 616V634" marker-end="url(#ah)"/>
+<path class="ln" d="M30 512H12V109H28" marker-end="url(#ah)"/>
+<text class="lt" transform="translate(9 330) rotate(-90)" text-anchor="middle">no: next step (up to 64)</text>
+<text class="lt" x="188" y="553">yes</text>
+<path class="ln" d="M330 588H752V30H742" marker-end="url(#ah)"/>
+<text class="lt" x="540" y="581" text-anchor="middle">writes this block's K/V into the cache</text>
+<path class="ln" d="M530 39H573" marker-end="url(#ah)"/>
+<path class="ln dash" d="M726 64V282H714" marker-end="url(#ah)"/>
+<path class="ln dash zoom" d="M330 160L370 86M330 298L370 554"/>
+<path class="ln" d="M585 158V164" marker-end="url(#ah)"/><path class="ln" d="M585 206V212" marker-end="url(#ah)"/><path class="ln" d="M585 254V260" marker-end="url(#ah)"/><path class="ln" d="M585 302V308" marker-end="url(#ah)"/><path class="ln" d="M585 350V356" marker-end="url(#ah)"/><path class="ln" d="M585 398V404" marker-end="url(#ah)"/><path class="ln" d="M585 446V452" marker-end="url(#ah)"/><path class="ln" d="M585 494V500" marker-end="url(#ah)"/>
+<path class="ln" d="M442 138H456" marker-end="url(#ah)"/><path class="ln" d="M442 330H456" marker-end="url(#ah)"/><path class="ln" d="M442 378H456" marker-end="url(#ah)"/><path class="ln" d="M442 522H456" marker-end="url(#ah)"/>
+</g>
+<g class="part" data-k="reply" tabindex="0"><title>Each reply block is 128 tokens. It starts as Gaussian noise: 3584 random numbers per token.</title><rect class="bx" x="30" y="14" width="300" height="50" rx="6"/><text class="t" x="180" y="35" text-anchor="middle">Reply block: 128 tokens</text><text x="180" y="53" text-anchor="middle">starts as pure noise, 3584 numbers each</text></g>
+<g class="part" data-k="inproj" tabindex="0"><title>The noisy block and the hint from the last step (the clean estimate) are joined, 7168 numbers per token, and projected to 3584. This input projection stays at 8 bits.</title><rect class="bx" x="30" y="84" width="300" height="50" rx="6"/><text class="t" x="180" y="105" text-anchor="middle">Input projection</text><text x="180" y="123" text-anchor="middle">noisy x + hint (7168) → 3584 per token</text></g>
+<g class="part" data-k="trunk" tabindex="0"><title>34 FLUX-style adaLN blocks, width 3584, 56 heads of 64. Attention is bidirectional inside the block and sees every earlier block through the KV cache.</title><rect class="bx bk" x="38" y="146" width="300" height="150" rx="6"/><rect class="bx bk" x="34" y="150" width="300" height="150" rx="6"/><rect class="bx" x="30" y="154" width="300" height="150" rx="6"/><text class="t big" x="180" y="214" text-anchor="middle">34 transformer blocks</text><text x="180" y="236" text-anchor="middle">width 3584, 56 heads of 64</text><text x="180" y="256" text-anchor="middle">one block opened up on the right →</text></g>
+<g class="part" data-k="head" tabindex="0"><title>A final norm, then the output head turns each token's 3584 numbers into a score for every word in the ~152k vocabulary. The head stays at 8 bits: at 4 bits agreement with bf16 dropped.</title><rect class="bx" x="30" y="324" width="300" height="50" rx="6"/><text class="t" x="180" y="345" text-anchor="middle">Final norm + output head</text><text x="180" y="363" text-anchor="middle">3584 → a score for each of ~152k words</text></g>
+<g class="part" data-k="sampler" tabindex="0"><title>The committed words are a plain argmax. Temperature 0.3 and top-p 0.9 only shape the hint: a weighted average of embedding rows fed to the next step, after which fresh noise is added back.</title><rect class="bx" x="30" y="394" width="300" height="70" rx="6"/><text class="t" x="180" y="415" text-anchor="middle">Sampler</text><text x="180" y="433" text-anchor="middle">words = argmax of the scores</text><text x="180" y="451" text-anchor="middle">temperature 0.3, top-p 0.9 → hint; re-noise</text></g>
+<g class="part" data-k="stop" tabindex="0"><title>Stable-stop 4: when the argmax of the whole block hasn't changed for 4 steps in a row, the block is done and the rest of the 64 steps are skipped.</title><rect class="bx dec" x="30" y="484" width="300" height="56" rx="28"/><text class="t" x="180" y="507" text-anchor="middle">Same words 4 steps in a row?</text><text x="180" y="525" text-anchor="middle">stable-stop 4</text></g>
+<g class="part" data-k="clean" tabindex="0"><title>One more forward of the kept words at t = 0 (no noise). It writes the block's K and V into the cache so the next block can attend to it.</title><rect class="bx" x="30" y="560" width="300" height="56" rx="6"/><text class="t" x="180" y="582" text-anchor="middle">Clean pass at t = 0</text><text x="180" y="601" text-anchor="middle">one more forward of the kept words</text></g>
+<g class="part" data-k="next" tabindex="0"><title>The next block starts again from fresh noise, at the top.</title><rect class="bx ok" x="30" y="636" width="300" height="44" rx="6"/><text class="t" x="180" y="663" text-anchor="middle">Next block: fresh noise, back to the top</text></g>
+<g class="part" data-k="prompt" tabindex="0"><title>The prompt is read in 128-token blocks with clean passes, which fill the KV cache before the reply starts.</title><rect class="bx" x="370" y="14" width="160" height="50" rx="6"/><text class="t" x="450" y="35" text-anchor="middle">Prompt tokens</text><text x="450" y="53" text-anchor="middle">read 128 at a time</text></g>
+<g class="part" data-k="kv" tabindex="0"><title>The KV cache is the model's memory of what it has read: K and V for all 34 layers. About 0.49 MB per token in fp16; it is what limits context on 8 GB.</title><rect class="bx" x="575" y="14" width="165" height="50" rx="6"/><text class="t" x="657" y="35" text-anchor="middle">KV cache</text><text x="657" y="53" text-anchor="middle">K and V for 34 layers</text></g>
+<rect class="panel" x="370" y="84" width="370" height="472" rx="8"/>
+<text class="t pt" x="380" y="106">Inside one block (×34)</text>
+<g class="part" data-k="mod" tabindex="0"><title>adaLN modulation: shift, scale and gate for each block depend only on the step number, so I compute them offline into a table instead of keeping 2.62B parameters on the GPU.</title><rect class="bx" x="380" y="118" width="62" height="424" rx="6"/><text class="t" transform="translate(408 330) rotate(-90)" text-anchor="middle">Modulation table</text><text transform="translate(426 330) rotate(-90)" text-anchor="middle">shift, scale, gate per step</text></g>
+<g class="part" data-k="ln1" tabindex="0"><title>LayerNorm, then shift and scale from the modulation table.</title><rect class="bx" x="458" y="118" width="254" height="40" rx="5"/><text class="t" x="585" y="135" text-anchor="middle">Norm + shift/scale</text><text x="585" y="151" text-anchor="middle">LayerNorm, adaLN</text></g>
+<g class="part" data-k="qkv" tabindex="0"><title>qkv: one matrix multiply makes queries, keys and values, 3584 → 3 × 3584.</title><rect class="bx" x="458" y="166" width="254" height="40" rx="5"/><text class="t" x="585" y="183" text-anchor="middle">qkv</text><text x="585" y="199" text-anchor="middle">3584 → 3 × 3584</text></g>
+<g class="part" data-k="qkn" tabindex="0"><title>QK-RMSNorm normalizes queries and keys, then RoPE adds positions.</title><rect class="bx" x="458" y="214" width="254" height="40" rx="5"/><text class="t" x="585" y="231" text-anchor="middle">QK-RMSNorm + RoPE</text><text x="585" y="247" text-anchor="middle">normalize q, k; add positions</text></g>
+<g class="part" data-k="attn" tabindex="0"><title>Attention with 56 heads of 64. Bidirectional inside the block, block-causal across blocks: it reads earlier blocks from the KV cache.</title><rect class="bx" x="458" y="262" width="254" height="40" rx="5"/><text class="t" x="585" y="279" text-anchor="middle">Attention</text><text x="585" y="295" text-anchor="middle">56 heads of 64, reads the cache</text></g>
+<g class="part" data-k="proj" tabindex="0"><title>proj maps the attention output back to 3584; it is gated and added to the residual stream.</title><rect class="bx" x="458" y="310" width="254" height="40" rx="5"/><text class="t" x="585" y="327" text-anchor="middle">proj</text><text x="585" y="343" text-anchor="middle">3584 → 3584, gate, add</text></g>
+<g class="part" data-k="ln2" tabindex="0"><title>LayerNorm, then the second shift and scale from the modulation table.</title><rect class="bx" x="458" y="358" width="254" height="40" rx="5"/><text class="t" x="585" y="375" text-anchor="middle">Norm + shift/scale</text><text x="585" y="391" text-anchor="middle">LayerNorm, adaLN</text></g>
+<g class="part" data-k="mlp0" tabindex="0"><title>mlp0 makes the gate and up halves of the SwiGLU MLP, 3584 → 2 × 9600. It is the biggest matrix multiply.</title><rect class="bx" x="458" y="406" width="254" height="40" rx="5"/><text class="t" x="585" y="423" text-anchor="middle">mlp0</text><text x="585" y="439" text-anchor="middle">3584 → 2 × 9600 (gate | up)</text></g>
+<g class="part" data-k="swi" tabindex="0"><title>SwiGLU: silu(gate) × up, hidden size 9600.</title><rect class="bx" x="458" y="454" width="254" height="40" rx="5"/><text class="t" x="585" y="471" text-anchor="middle">SwiGLU</text><text x="585" y="487" text-anchor="middle">hidden size 9600</text></g>
+<g class="part" data-k="mlp2" tabindex="0"><title>mlp2 maps 9600 back to 3584; it is gated and added to the residual stream. Its input has outlier channels.</title><rect class="bx" x="458" y="502" width="254" height="40" rx="5"/><text class="t" x="585" y="519" text-anchor="middle">mlp2</text><text x="585" y="535" text-anchor="middle">9600 → 3584, gate, add</text></g>
+</svg>
+</div>
+<p class="cap" id="arch-note" aria-live="polite">Tip: hover, tap or tab to a box to read what it does.</p>
+<p class="cap">Sizes and names are from my converter and engine code: 34 blocks, width 3584, 56 heads of 64, SwiGLU hidden 9600, block of 128, up to 64 steps.</p>
 </div>
 </section>
 
@@ -184,6 +231,21 @@
 <div class="grid2">
 <div class="card" style="margin:1.4rem 0 0"><h3>Less work per step</h3><p style="margin-top:0">Fewer needless steps: stop when the block is stable, and use CUDA graphs so each step is launched as one precompiled unit. With 32 steps instead of 64 the lab's own table shows 6.5 tokens per forward vs 4.8 at the same quality.</p></div>
 <div class="card" style="margin:1.4rem 0 0"><h3>Cheaper clean estimate</h3><p style="margin-top:0">The "clean estimate" is a weighted average of embedding rows. Usually only a few words matter, so I gather just those rows (sparse top-p), and fall back to the full multiply for noisy early steps where the nucleus is huge.</p></div>
+</div>
+<div class="card" id="tour">
+<h3>How it was made to fit and run fast, step by step</h3>
+<p style="margin-top:0">The same diagram as in section 1. Each step lights up the parts it changed; the gauges show what I measured on the RTX 4060. A dash means I have no separate measurement for that step.</p>
+<div class="tctl" role="group" aria-label="Walkthrough controls">
+<button type="button" id="t-prev">◀ Prev</button>
+<button type="button" id="t-play">▶ Play</button>
+<button type="button" id="t-next">Next ▶</button>
+<span class="tstep" id="t-step" aria-live="polite">Step 1 of 7</span>
+</div>
+<h4 class="ttitle" id="t-title"></h4>
+<p class="ttext" id="t-text"></p>
+<div class="gauges" id="t-gauges"></div>
+<div class="archbox tour-svg" id="t-svg" tabindex="-1"></div>
+<p class="cap">Speeds and scores come from my RESULTS.md and the task eval (64 steps, 3 seeds); the bf16 scores are the lab's published ones.</p>
 </div>
 </section>
 
