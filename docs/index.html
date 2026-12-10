@@ -5,11 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>flung_infer_engine: an 18 GB model on an 8 GB laptop GPU</title>
 <meta name="description" content="A visual walkthrough of how I built a minimal C++/CUDA inference engine for the FLUNG 8B flow language model, and how I checked it.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&amp;family=Syncopate:wght@700&amp;family=Silkscreen&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#05060d">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
 </head>
@@ -24,7 +19,6 @@
 
 <!-- HERO -->
 <header class="hero">
-<div class="deco" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="xhair"></i><i class="spk s1">✦</i><i class="spk s2">✧</i><i class="spk s3">✦</i><i class="spk s4">✧</i></div>
 <span class="eyebrow">An inference engine, built from scratch</span>
 <h1>An 18&nbsp;GB model, squeezed onto an <em>8&nbsp;GB</em> laptop GPU.</h1>
 <p class="lede">FLUNG 8B is a language model that doesn't write one word at a time. I wrote a small C++/CUDA engine that runs it on a laptop with an NVIDIA RTX&nbsp;4060 (8&nbsp;GB VRAM) and 16&nbsp;GB of RAM, with no PyTorch at inference time. This page explains, with pictures, how it works and how I made sure it's right.</p>
