@@ -164,11 +164,11 @@ button:active,button[aria-pressed=true]{background:linear-gradient(180deg,#CDCAC
 .ref.d{border-left-style:dashed;opacity:.75}
 .gl{position:absolute;top:0;bottom:0;width:0;border-left:1px dotted rgba(0,0,0,.28)}
 .axis{position:relative;height:calc(2.4em + 10px);margin-top:2px;font:700 .8rem/1.2 var(--sans);color:var(--ink)}
-.axis span{position:absolute;top:0;padding-top:7px;transform:translateX(-50%);white-space:nowrap}
-.axis span::before{content:"";position:absolute;top:0;left:50%;height:5px;border-left:1px solid var(--ink)}
-.axis span:first-child{transform:none;max-width:45%;white-space:normal}.axis span:first-child::before{left:0}
-.axis span:last-child{transform:translateX(-100%);text-align:right}.axis span:last-child::before{left:auto;right:0}
-@media (max-width:600px){.axis span .u{display:none}}
+.axis>span{position:absolute;top:0;padding-top:7px;transform:translateX(-50%);white-space:nowrap}
+.axis>span::before{content:"";position:absolute;top:0;left:50%;height:5px;border-left:1px solid var(--ink)}
+.axis>span:first-child{transform:none;max-width:45%;white-space:normal}.axis>span:first-child::before{left:0}
+.axis>span:last-child{transform:translateX(-100%);text-align:right}.axis>span:last-child::before{left:auto;right:0}
+@media (max-width:600px){.axis .u{display:none}}
 .scale{display:inline-block;margin:.25rem 0 .2rem;padding:.2rem .55rem;background:#FFFFE1;border:1px solid #000;box-shadow:1px 1px 3px rgba(0,0,0,.3);font:.82rem/1.4 var(--sans);color:#000}
 .key{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;font-size:.8rem;color:var(--mut);margin:.4rem 0}
 .key i{display:inline-block;vertical-align:-2px;margin-right:.35rem}
