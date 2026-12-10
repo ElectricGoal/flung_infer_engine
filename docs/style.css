@@ -83,8 +83,7 @@ pre code{background:none;padding:0;border:0;font-size:inherit}
 /* cards as inner windows; a leading h3 becomes the title bar */
 .card{background:var(--card);border:2px solid var(--frame);border-top-width:6px;border-radius:6px 6px 0 0;padding:.9rem 1rem 1rem;box-shadow:1px 2px 5px rgba(0,0,40,.25);margin:1.4rem 0}
 .card:has(>h3:first-child){border-top-width:0;padding-top:0}
-.card>h3:first-child{position:relative;margin:0 -1rem .8rem;padding:.35rem 80px .35rem .6rem;background:var(--title);color:#fff;font-size:.95rem;text-shadow:1px 1px #0F1089;border-radius:5px 5px 0 0}
-.card>h3:first-child::after{content:"";position:absolute;right:5px;top:50%;width:67px;height:21px;margin-top:-10.5px;background:var(--ctl)}
+.card>h3:first-child{position:relative;margin:0 -1rem .8rem;padding:.35rem .6rem;background:var(--title);color:#fff;font-size:.95rem;text-shadow:1px 1px #0F1089;border-radius:5px 5px 0 0}
 .cap{font-size:.84rem;color:var(--mut);margin:.5rem 0 0}
 .tag{display:inline-block;font:700 .72rem var(--sans);letter-spacing:.04em;text-transform:uppercase;padding:.15rem .5rem;border:1px solid currentColor;border-radius:3px;background:var(--amber-s);color:var(--amber)}
 .tag.il{background:#fff;color:var(--mut)}
@@ -142,8 +141,7 @@ button:active,button[aria-pressed=true]{background:linear-gradient(180deg,#CDCAC
 .legend i{display:inline-block;width:.75rem;height:.75rem;border:1px solid rgba(0,0,0,.35);margin-right:.35rem;vertical-align:-1px}
 .tricks{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem;margin:1.4rem 0}
 .trick{background:var(--card);border:2px solid var(--frame);border-top:0;border-radius:6px 6px 0 0;padding:0 1rem .9rem;box-shadow:1px 2px 5px rgba(0,0,40,.25)}
-.trick .n{display:block;position:relative;margin:0 -1rem .5rem;padding:.3rem 80px .3rem .6rem;background:var(--title);color:#fff;font:700 .8rem var(--serif);text-shadow:1px 1px #0F1089;border-radius:5px 5px 0 0}
-.trick .n::after{content:"";position:absolute;right:5px;top:50%;width:67px;height:21px;margin-top:-10.5px;background:var(--ctl)}
+.trick .n{display:block;position:relative;margin:0 -1rem .5rem;padding:.3rem .6rem;background:var(--title);color:#fff;font:700 .8rem var(--serif);text-shadow:1px 1px #0F1089;border-radius:5px 5px 0 0}
 .trick h3{margin:.2rem 0 .3rem;font-size:1.02rem}
 .trick p{margin:.2rem 0;font-size:.9rem;color:var(--mut)}
 .trick b.big{font:700 1.4rem var(--serif);color:var(--blue);display:block;margin-top:.4rem}
@@ -246,7 +244,7 @@ footer .wrap{max-width:none;background:var(--bg);border:1px solid var(--line);pa
 /* windows become plain sections */
 [data-look=paper] .hero,[data-look=paper] section{background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:3.2rem 0}
 [data-look=paper] .eyebrow{background:none;margin:0 0 .3rem;padding:0;border-radius:0;color:var(--mut);font:600 .78rem/1.4 var(--sans);text-transform:uppercase;letter-spacing:.07em;text-shadow:none}
-[data-look=paper] .eyebrow::after,[data-look=paper] .card>h3:first-child::after,[data-look=paper] .trick .n::after{display:none}
+[data-look=paper] .eyebrow::after{display:none}
 /* hero: big title, subtitle, pill links */
 [data-look=paper] .hero{display:flex;flex-direction:column;text-align:center;margin-top:2.6rem}
 [data-look=paper] .hero h1{order:-2;font-size:clamp(2.1rem,6.5vw,3.7rem);line-height:1.12;color:var(--ink);margin:0 0 .5rem}
