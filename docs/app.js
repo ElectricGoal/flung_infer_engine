@@ -93,12 +93,19 @@
   }
 
   /* ---------- 3. generic chart builders ---------- */
+  // ticks: [[value, label], ...]; an empty label draws only a gridline
+  function gridlines(tr, o) { (o.ticks || []).forEach(function (t) { var g = h('i', 'gl'); g.style.left = pct(t[0], o.min || 0, o.max) + '%'; tr.appendChild(g); }); }
+  function scale(el, o) {
+    if (!o.scale) return;
+    el.appendChild(h('div', 'axis', o.ticks.filter(function (t) { return t[1]; }).map(function (t) { return '<span style="left:' + pct(t[0], o.min || 0, o.max) + '%">' + t[1] + '</span>'; }).join('')));
+    el.appendChild(h('div', 'scale', '<b>Scale:</b> ' + o.scale));
+  }
   function barChart(el, rows, o) { // rows: {label, vals:[v|null,...], note}
     var cls = o.cls || ['', 'a'];
     rows.forEach(function (r) {
       var two = r.vals.length > 1, row = h('div', 'crow');
       row.appendChild(h('div', 'cl', '<span>' + r.label + '</span><span>' + r.vals.map(function (v) { return v == null ? 'n/a' : (o.dec ? v.toFixed(1) : v) + (o.unit || ''); }).join(' / ') + '</span>'));
-      var tr = h('div', 'ctrack' + (two ? ' two' : ''));
+      var tr = h('div', 'ctrack' + (two ? ' two' : '')); gridlines(tr, o);
       r.vals.forEach(function (v, k) {
         if (v == null) return;
         var b = h('div', 'cbar ' + cls[k] + (k ? ' b2' : ''));
@@ -107,19 +114,19 @@
       if (o.ref) { var l = h('div', 'ref'); l.style.left = pct(o.ref, o.min || 0, o.max) + '%'; tr.appendChild(l); }
       row.appendChild(tr); el.appendChild(row);
     });
-    if (o.axis) el.appendChild(h('div', 'axis', o.axis.map(function (a) { return '<span>' + a + '</span>'; }).join('')));
+    scale(el, o);
   }
   function dotChart(el, rows, o) {
     rows.forEach(function (r) {
       var row = h('div', 'crow');
       row.appendChild(h('div', 'cl', '<span>' + r.label + '</span><span>' + (r.mean == null ? 'not run' : r.mean.toFixed(2)) + '</span>'));
-      var tr = h('div', 'ctrack');
+      var tr = h('div', 'ctrack'); gridlines(tr, o);
       o.refs.forEach(function (v, k) { var l = h('div', 'ref' + (k ? ' d' : '')); l.style.left = pct(v, o.min, o.max) + '%'; tr.appendChild(l); });
       (r.seeds || []).forEach(function (v) { var d = h('div', 'dot'); d.style.left = pct(v, o.min, o.max) + '%'; tr.appendChild(d); });
       if (r.mean != null) { var m = h('div', 'dot m'); m.style.left = pct(r.mean, o.min, o.max) + '%'; tr.appendChild(m); }
       row.appendChild(tr); el.appendChild(row);
     });
-    el.appendChild(h('div', 'axis', '<span>' + o.min + '</span><span>' + o.max + '</span>'));
+    scale(el, o);
   }
 
   var c;
@@ -129,7 +136,8 @@
       { label: 'fp8 KV, context 4096', vals: [5905] },
       { label: 'fp8 KV, context 8192', vals: [6903] },
       { label: 'fp8 KV, context 12288', vals: [7901] }
-    ], { max: 8192, unit: ' MB', ref: 7300, cls: ['a'], axis: ['0', '8 GB card'] });
+    ], { max: 8192, unit: ' MB', ref: 7300, cls: ['a'], ticks: [[0, '0 MB'], [2048, ''], [4096, '4096 MB'], [6144, ''], [8192, '8 GB card']],
+      scale: 'GPU memory in MB, 0 to 8 GB card (the red line is the 7.3 GB usable budget)' });
     c.appendChild(h('div', 'key', '<span><i class="l"></i>7.3 GB usable budget</span>'));
   }
   if ((c = $('agree'))) {
@@ -139,7 +147,8 @@
       { label: 'W4 GPTQ', vals: [98.6] },
       { label: 'W8 trunk + fp8 KV', vals: [99.54] },
       { label: 'W8 trunk (control)', vals: [99.75] }
-    ], { min: 96, max: 100, unit: '%', cls: ['a'], axis: ['96% (axis starts here)', '100%'] });
+    ], { min: 96, max: 100, unit: '%', cls: ['a'], ticks: [[96, '96% (axis starts here)'], [97, ''], [98, '98%'], [99, ''], [100, '100%']],
+      scale: 'argmax agreement %, 96 to 100 (higher is better; axis does not start at 0)' });
   }
   if ((c = $('prof'))) {
     barChart(c, [
@@ -147,23 +156,25 @@
       { label: 'mlp2 GEMM', vals: [10.0, 9.4] }, { label: 'head GEMM', vals: [4.8, 4.3] },
       { label: 'proj GEMM', vals: [4.1, 3.0] }, { label: 'sampler', vals: [3.1, 3.7] },
       { label: 'attention', vals: [1.1, null] }, { label: 'element-wise', vals: [3.5, null] }
-    ], { max: 22, dec: true, cls: ['c', ''], axis: ['0 ms', '22 ms'] });
+    ], { max: 22, dec: true, cls: ['c', ''], ticks: [[0, '0 ms'], [5, '5 ms'], [10, '10 ms'], [15, '15 ms'], [22, '22 ms']],
+      scale: 'milliseconds per forward pass, 0 to 22 (lower is faster)' });
   }
   if ((c = $('speedup'))) {
-    barChart(c, [{ label: 'ms per forward (lower is better)', vals: [59, 43.4], max: 60 }].map(function (r) { return r; }), { max: 60, cls: ['c', ''] });
-    barChart(c, [{ label: 'tok/s on HumanEval', vals: [104.1, 147.8] }], { max: 150, cls: ['c', ''] });
-    barChart(c, [{ label: 'tok/s on GSM8K', vals: [73.1, 103.7] }], { max: 150, cls: ['c', ''] });
+    barChart(c, [{ label: 'ms per forward (lower is better)', vals: [59, 43.4], max: 60 }].map(function (r) { return r; }), { max: 60, cls: ['c', ''], ticks: [[0, '0 ms'], [20, '20<span class="u"> ms</span>'], [40, '40<span class="u"> ms</span>'], [60, '60 ms']], scale: 'milliseconds per forward pass, 0 to 60 (lower is faster)' });
+    barChart(c, [{ label: 'tok/s on HumanEval', vals: [104.1, 147.8] }], { max: 150, cls: ['c', ''], ticks: [[50, ''], [100, '']] });
+    barChart(c, [{ label: 'tok/s on GSM8K', vals: [73.1, 103.7] }], { max: 150, cls: ['c', ''], ticks: [[0, '0 tok/s'], [50, '50<span class="u"> tok/s</span>'], [100, '100<span class="u"> tok/s</span>'], [150, '150 tok/s']], scale: 'tokens per second for both tok/s rows, 0 to 150 (higher is faster)' });
     c.appendChild(h('div', 'key', '<span><i class="sw" style="background:var(--coral)"></i>fp16 activations (<code>--no-a8</code>)</span><span><i class="sw" style="background:var(--teal)"></i>W4A8, int8 activations (default)</span>'));
   }
   var names = ['W4A16 (plain GPTQ)', 'W4A8 (default)', 'stable-stop 6', '32 steps', 'W8 qkv+proj, fp8 KV', 'W8 proj + late down, fp8 KV', 'W8 trunk, fp8 KV'];
   var gsm = [[89.5, [89.5, 89.5, 89.5]], [88.67, [89.0, 87.0, 90.0]], [89.5, [90.0, 89.0, 89.5]], [89.5, [89.5, 90.0, 89.0]], [89.83, [88.0, 91.0, 90.5]], [89.67, [87.5, 90.5, 91.0]], [null, []]];
   var he = [[68.09, [68.9, 66.46, 68.9]], [69.51, [68.9, 68.9, 70.73]], [68.29, [71.34, 66.46, 67.07]], [66.66, [64.63, 67.68, 67.68]], [66.87, [68.29, 67.07, 65.24]], [68.09, [68.9, 65.85, 69.51]], [68.90, [69.51, 67.68, 69.51]]];
   function toRows(d) { return d.map(function (r, i) { return { label: names[i], mean: r[0], seeds: r[1] }; }); }
-  if ((c = $('c-gsm'))) dotChart(c, toRows(gsm), { min: 86, max: 92, refs: [87.9, 88.5] });
-  if ((c = $('c-he'))) dotChart(c, toRows(he).concat({ label: 'original bf16, my setup', mean: 66.67, seeds: [65.24, 66.46, 68.29] }), { min: 62, max: 72, refs: [70.7, 70.3] });
+  if ((c = $('c-gsm'))) dotChart(c, toRows(gsm), { min: 86, max: 92, refs: [87.9, 88.5], ticks: [[86, '86%'], [88, '88%'], [90, '90%'], [92, '92%']], scale: 'accuracy %, 86 to 92 (higher is better; axis does not start at 0)' });
+  if ((c = $('c-he'))) dotChart(c, toRows(he).concat({ label: 'original bf16, my setup', mean: 66.67, seeds: [65.24, 66.46, 68.29] }), { min: 62, max: 72, refs: [70.7, 70.3], ticks: [[62, '62%'], [64, '64%'], [66, '66%'], [68, '68%'], [70, '70%'], [72, '72%']], scale: 'accuracy %, 62 to 72 (higher is better; axis does not start at 0)' });
   if ((c = $('c-tps'))) {
     var tps = [[73.1, 104.1], [103.7, 147.8], [63.1, 84.5], [88.4, 123.4], [74.3, 99.6], [77.4, 100.7], [null, 106.9]];
-    barChart(c, tps.map(function (v, i) { return { label: names[i], vals: v }; }), { max: 150, cls: ['', 'a'], axis: ['0', '150 tok/s'] });
+    barChart(c, tps.map(function (v, i) { return { label: names[i], vals: v }; }), { max: 150, cls: ['', 'a'], ticks: [[0, '0 tok/s'], [50, '50<span class="u"> tok/s</span>'], [100, '100<span class="u"> tok/s</span>'], [150, '150 tok/s']],
+      scale: 'tokens per second, 0 to 150 (higher is faster)' });
   }
 
   /* ---------- 4. layer-by-layer check sweep ---------- */
