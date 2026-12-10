@@ -6,9 +6,11 @@
 <title>flung_infer_engine: an 18 GB model on an 8 GB laptop GPU</title>
 <meta name="description" content="A visual walkthrough of how I built a minimal C++/CUDA inference engine for the FLUNG 8B flow language model, and how I checked it.">
 <link rel="stylesheet" href="style.css">
+<script>(function(){var m=/[?&]look=(paper|xp)(&|$)/.exec(location.search),l=m&&m[1];try{if(l)localStorage.setItem('look',l);else l=localStorage.getItem('look')}catch(e){}if(l==='paper')document.documentElement.setAttribute('data-look','paper')})();</script>
 <script src="app.js" defer></script>
 </head>
 <body>
+<button type="button" id="look" class="look" aria-pressed="false"><span class="to-paper">Paper view</span><span class="to-xp">XP view</span></button>
 
 <div class="top"><div class="wrap">
 <b>flung_infer_engine</b>
@@ -21,6 +23,7 @@
 <header class="hero">
 <span class="eyebrow">An inference engine, built from scratch</span>
 <h1>An 18&nbsp;GB model, squeezed onto an <em>8&nbsp;GB</em> laptop GPU.</h1>
+<p class="pills"><a class="pill" href="https://github.com/ElectricGoal/flung_infer_engine">Code</a><a class="pill g" href="https://huggingface.co/ElectricGoal/flung-8b-engine">Model weights</a><a class="pill g" href="https://github.com/ElectricGoal/flung_infer_engine#readme">README</a><a class="pill g" href="#results">Results</a></p>
 <p class="lede">FLUNG 8B is a language model that doesn't write one word at a time. I wrote a small C++/CUDA engine that runs it on a laptop with an NVIDIA RTX&nbsp;4060 (8&nbsp;GB VRAM) and 16&nbsp;GB of RAM, with no PyTorch at inference time. This page explains, with pictures, how it works and how I made sure it's right.</p>
 
 <div class="squeeze" role="img" aria-label="Bar chart: bf16 model 18 GB, NVIDIA RTX 4060 8 GB VRAM, my engine file 4.61 GB">

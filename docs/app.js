@@ -6,6 +6,22 @@
   function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function pct(v, lo, hi) { return Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)); }
 
+  /* ---------- 0. look toggle (XP / paper); the <head> script applies the saved look before first paint ---------- */
+  var lookBtn = $('look');
+  if (lookBtn) {
+    var root = document.documentElement;
+    var isPaper = function () { return root.getAttribute('data-look') === 'paper'; };
+    lookBtn.setAttribute('aria-pressed', String(isPaper()));
+    lookBtn.addEventListener('click', function () {
+      var next = isPaper() ? 'xp' : 'paper';
+      if (next === 'paper') root.setAttribute('data-look', 'paper'); else root.removeAttribute('data-look');
+      lookBtn.setAttribute('aria-pressed', String(next === 'paper'));
+      try { localStorage.setItem('look', next); } catch (e) { /* storage blocked: the switch still works for this visit */ }
+      // a ?look= in the URL would override the new choice on reload
+      if (/[?&]look=/.test(location.search) && history.replaceState) history.replaceState(null, '', location.pathname + location.hash);
+    });
+  }
+
   /* ---------- 1. denoising demo (illustrative) ---------- */
   var words = ['The', 'capital', 'of', 'France', 'is', 'Paris', ',', 'a', 'city', 'on', 'the', 'river', 'Seine', '.'];
   var settle = [3, 9, 4, 12, 6, 15, 5, 7, 16, 8, 4, 14, 18, 10]; // made-up step at which each slot settles
