@@ -21,6 +21,8 @@ NVIDIA RTX 4060 (8 GB VRAM), 16 GB RAM, 64 steps, 3 seeds, default W4A8 engine. 
 
 The context figures are interpolated under a 7.3 GB budget, not measured. Longer prompts fit, but past ~4k tokens the model itself stops using early text well: a fact hidden near the start of an 8k prompt is missed, while one near the end is found. The original bf16 model fails the same prompts, so this is a model limit, not the quantization (details in [RESULTS.md](RESULTS.md#recall-quality-past-4k-tokens)). tok/s varies a lot per prompt; see [RESULTS.md](RESULTS.md).
 
+I also ran the original bf16 model through my own HumanEval setup (same prompts, scorer and 3 seeds). It scores 66.7, and the engine scores 69.7 with the same scorer. The difference is within noise, so I see no measurable quality loss from the 4-bit weights ([details](RESULTS.md#humaneval-engine-vs-the-original-bf16-model)).
+
 ## Requirements
 
 - NVIDIA GPU with sm_89 (built and measured only on an NVIDIA RTX 4060 with 8 GB VRAM, 16 GB RAM), nvcc 13.5, CMake, Ninja.
@@ -133,9 +135,9 @@ Test scripts pass extra args to `flung_engine`, so they run W4A8 unless given `-
 ## Limitations
 
 - Built and measured on one GPU (NVIDIA RTX 4060, 8 GB VRAM, sm_89, in a laptop with 16 GB RAM) with nvcc 13.5. Nothing else is tested.
-- HumanEval is about 1 pt under the lab number for W4A8. The lab's exact prompt and extraction are not published, so I could not close the gap.
+- HumanEval is about 1 pt under the lab number for W4A8. The original bf16 model is also under it in my setup (66.7 vs 70.7), so quantization does not explain the gap. The lab's exact prompt and extraction are not published, so I could not close it.
 - W4 free-run trajectories diverge from bf16 earlier than a W8 trunk does, and throughput swings with when the stable-stop rule fires.
-- I have not run my own bf16 reference on HumanEval-164 x 3 seeds.
+- Some HumanEval failures are garbled code (for example `range(1 1)`). The original bf16 model does this too.
 
 ## Pinned versions
 

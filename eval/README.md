@@ -57,12 +57,13 @@ Reproduce: `python eval/compare.py --task gsm8k|humaneval [--steps 32] gptq <tag
 | qp_kvfp8 (W8 qkv+proj) | 89.83 (88.0/91.0/90.5) | 66.87 (68.29/67.07/65.24) | −1.22 [−4.67, 2.24] p=0.86 | 21.72 / 17.42 | 74.3 / 99.6 | 6807 |
 | pd_kvfp8 (W8 proj + down 18-33) | 89.67 (87.5/90.5/91.0) | 68.09 (68.9/65.85/69.51) | 0.00 [−2.64, 2.64] p=1.0 | 21.44 / 17.13 | 77.4 / 100.7 | 6427 |
 | w8_ceiling (W8 trunk, kv-fp8, ctx 1024) | not run | 68.90 (69.51/67.68/69.51) | +0.81 [−3.05, 4.88] p=0.73 | — / 15.63 | — / 106.9 | 7803 |
+| original bf16 (`ref` backend, current extraction) | not run | 66.67 (65.24/66.46/68.29) | not paired vs gptq; vs a8 see below | — | — | — |
 | lab bar 64+ES / 32+ES | 87.9 / 88.5 | 70.7 / 70.3 | | | | |
 
 GSM8K paired vs gptq: ss6 0.0 [−0.5, 0.5], a8 −0.83 [−2.17, 0.5] p=0.42, qp +0.33 p=0.79, pd +0.17 p=0.79.
 No config differs from gptq beyond the seed spread on either task. All GSM8K results beat the lab bars.
-HumanEval sits 1-3 pts under the lab bar for every config, the W8 trunk included, so that gap is harness,
-prompt or sampler, not W4 quantization; no reply hit max-new. 1-3 failures per 492 were extraction failures
+HumanEval sits 1-4 pts under the lab bar for every config, the W8 trunk and the original bf16 model included, so
+W4 quantization does not explain that gap (harness, prompt or sampling are the likely causes); no reply hit max-new. 1-3 failures per 492 were extraction failures
 (see "HumanEval gap to the lab bar" below; the table's flags use the pre-fix extraction). Mixed-precision recipes (`golden/quant/recipe_qp.json`, `recipe_pd.json`) buy nothing
 measurable on end tasks.
 
@@ -117,5 +118,9 @@ Same extraction fix on saved rows: W8 68.90 → 69.11, gptq W4A16 68.09 → 68.7
 prompt beats ours. The remaining gap is 1.0 pt (a8: 69.72 vs 70.7) and 1.6 pt (W8: 69.11). Seed-to-seed SD of one
 run is 1.1-1.4 pt here, so the 3-seed mean has SE ≈ 0.7 and a difference of two 3-seed means has SE ≈ 1.0: the a8 gap
 is within seed noise (one of our seeds, 70.73, is above the bar), and the W8 gap is about 1.6 SE. Not measured: the lab's
-exact prompt and extraction (not published), and our own bf16 reference on HE-164 × 3 seeds (`ref` backend, ~8 h
-GPU), which would tell whether the engine has more token-incoherence failures than bf16.
+exact prompt and extraction (not published).
+
+**Our own bf16 reference (2026-12-10)**: HE-164 × 3 seeds gives 66.67 with the current extraction, against 69.72 for a8:
++3.05 [−0.61, 6.91] p=0.44 for the engine. bf16 is 4 pt under the bar in this harness, so the gap is not quantization.
+Garbled-token failures: 12 for bf16, 6 (plus 3 unclear) for a8, so no sign that the engine has more of them.
+Details: [RESULTS.md](../RESULTS.md#humaneval-engine-vs-the-original-bf16-model); replies: `results/ref_bf16_humaneval_s64.jsonl`.

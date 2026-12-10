@@ -144,7 +144,7 @@
   var he = [[68.09, [68.9, 66.46, 68.9]], [69.51, [68.9, 68.9, 70.73]], [68.29, [71.34, 66.46, 67.07]], [66.66, [64.63, 67.68, 67.68]], [66.87, [68.29, 67.07, 65.24]], [68.09, [68.9, 65.85, 69.51]], [68.90, [69.51, 67.68, 69.51]]];
   function toRows(d) { return d.map(function (r, i) { return { label: names[i], mean: r[0], seeds: r[1] }; }); }
   if ((c = $('c-gsm'))) dotChart(c, toRows(gsm), { min: 86, max: 92, refs: [87.9, 88.5] });
-  if ((c = $('c-he'))) dotChart(c, toRows(he), { min: 62, max: 72, refs: [70.7, 70.3] });
+  if ((c = $('c-he'))) dotChart(c, toRows(he).concat({ label: 'original bf16, my setup', mean: 66.67, seeds: [65.24, 66.46, 68.29] }), { min: 62, max: 72, refs: [70.7, 70.3] });
   if ((c = $('c-tps'))) {
     var tps = [[73.1, 104.1], [103.7, 147.8], [63.1, 84.5], [88.4, 123.4], [74.3, 99.6], [77.4, 100.7], [null, 106.9]];
     barChart(c, tps.map(function (v, i) { return { label: names[i], vals: v }; }), { max: 150, cls: ['', 'a'], axis: ['0', '150 tok/s'] });

@@ -78,6 +78,27 @@ The eval, binary d875be46, 64 steps, 3 seeds; HumanEval 164 and GSM8K 200 proble
 
 Quality is within noise either way (+1.4 HumanEval, -0.8 GSM8K); throughput is ~1.4x. So W4A8 is the default.
 
+### HumanEval: engine vs the original bf16 model
+HumanEval-164, seeds 1973/1974/1975, 64 steps, stable-stop 4, same prompts. The bf16 model ran through
+`ref/stream_model.py` on a rented RTX 5060 Ti (16 GB). Both sets of replies were scored again with the current scorer.
+
+| | seed 1973 | seed 1974 | seed 1975 | mean |
+|---|---|---|---|---|
+| original bf16 | 65.24 | 66.46 | 68.29 | 66.67 |
+| engine (W4A8) | 68.90 | 69.51 | 70.73 | 69.72 |
+
+- The engine shows 69.72 here and 69.51 above because the current scorer handles a stray code fence (one more pass).
+- Over 492 samples: both right 313, only the engine right 30, only bf16 right 15, both wrong 134.
+- Engine minus bf16: +3.05 pt, 95% CI [-0.61, 6.91], sign test p = 0.44 (16 problems better, 11 worse). So there is
+  no measurable loss from W4A8, and no proof that the engine is better.
+- Garbled code among the failures, judged by reading them: 12 of 164 for bf16 (for example `if5 % 2`), 6 of 149 for
+  the engine (for example `range(1 1)`) plus 3 unclear ones. The original model garbles code too, and there is no
+  sign that W4A8 adds more. These are small counts and a judgement call.
+- 3 correct bf16 answers (HumanEval/41, all seeds) failed only because the closing code fence was missing. Counting
+  them would give bf16 about 67.3.
+- bf16 is 4 pt under the lab's 70.7 in this setup, so quantization does not explain the gap to the lab number.
+- Replies: `eval/results/ref_bf16_humaneval_s64.jsonl` and `eval/results/engine_gptq_a8_humaneval_s64.jsonl`.
+
 ## W4A8 (default since the task eval; was `--a8`)
 Trunk qkv, proj and mlp0 run per-token int8 activations on int8 tensor cores (`mma.m16n8k32.s8.u8`); mlp2
 stays fp16-dequant (`FLUNG_A8_MASK`, default 7). The head stays W8.

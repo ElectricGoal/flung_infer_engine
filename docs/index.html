@@ -226,8 +226,10 @@
 
 <details>
 <summary>The remaining HumanEval gap</summary>
-<p>HumanEval sits 1 to 3 points under the lab number for every config, including the W8 trunk, so it isn't W4 quantization. What I checked:</p>
+<p>HumanEval sits 1 to 4 points under the lab number for every config. The original bf16 model does too in my setup, so W4 quantization doesn't explain the gap. What I checked:</p>
 <ul>
+<li>I ran the original bf16 model on the same 164 problems and 3 seeds. It scores 66.7, and the engine scores 69.7 with the same scorer. The difference is +3.05 points [−0.61, 6.91], p=0.44: no measurable loss from 4-bit, and no proof the engine is better.</li>
+<li>Garbled code, such as <code>range(1 1)</code>, shows up in both. Reading the failed replies, I count 12 for bf16 and 6 for the engine, plus 3 unclear ones. These are small counts and a judgement call.</li>
 <li>The lab doesn't publish its prompt, code extraction or problem count. I read my sampler against <code>generation_flung.py</code> and found no difference.</li>
 <li>Of 150 failures in 492 (W4A8), 133 are plain wrong logic. A few are an unpaired code fence, which I fixed in the extraction; that accounts for 0.2 to 0.6 pt.</li>
 <li>Two other prompts I tried (bare stub, EvalPlus-style) scored lower than mine.</li>
@@ -253,7 +255,7 @@
 <h3>HumanEval accuracy (%)</h3>
 <div class="chart" id="c-he"></div>
 <div class="key"><span><i class="l"></i>lab 64 steps + ES: 70.7</span><span><i class="l d"></i>lab 32 steps + ES: 70.3</span><span><i class="dm"></i>3-seed mean</span><span><i class="ds"></i>one seed</span></div>
-<p class="cap">Axis runs 62 to 72. Every config sits 1 to 3 points under the lab number; the W8 trunk does too.</p>
+<p class="cap">Axis runs 62 to 72. Every config sits 1 to 4 points under the lab number, and so does the original bf16 model in my setup. The bf16 row uses the current scorer, which gives the default engine 69.72 instead of 69.51.</p>
 </div>
 
 <div class="card">
@@ -275,6 +277,7 @@
 <tr><td>W8 qkv+proj, fp8 KV</td><td>89.83 (88.0/91.0/90.5)</td><td>66.87 (68.29/67.07/65.24)</td><td>−1.22 [−4.67, 2.24] p=0.86</td><td>21.72 / 17.42</td><td>74.3 / 99.6</td><td>6807</td></tr>
 <tr><td>W8 proj + down 18-33, fp8 KV</td><td>89.67 (87.5/90.5/91.0)</td><td>68.09 (68.9/65.85/69.51)</td><td>0.00 [−2.64, 2.64] p=1.0</td><td>21.44 / 17.13</td><td>77.4 / 100.7</td><td>6427</td></tr>
 <tr><td>W8 trunk, fp8 KV, ctx 1024</td><td>not run</td><td>68.90 (69.51/67.68/69.51)</td><td>+0.81 [−3.05, 4.88] p=0.73</td><td>n/a / 15.63</td><td>n/a / 106.9</td><td>7803</td></tr>
+<tr><td>original bf16, my setup (current scorer)</td><td>not run</td><td>66.67 (65.24/66.46/68.29)</td><td>not paired vs gptq; W4A8 vs bf16: +3.05 [−0.61, 6.91] p=0.44</td><td>n/a</td><td>n/a</td><td>n/a</td></tr>
 <tr><td><b>lab (bf16), 64+ES / 32+ES</b></td><td><b>87.9 / 88.5</b></td><td><b>70.7 / 70.3</b></td><td></td><td></td><td></td><td></td></tr>
 </table></div>
 <p>The plain gptq rows were measured with fp16 activations; the default is now W4A8. On GSM8K, W4A8 vs gptq is −0.83 [−2.17, 0.5], p=0.42.</p>
@@ -344,8 +347,8 @@ python tools/flung "..." --no-a8                         # fp16 activations</cod
 <h2>Limitations and what's not done</h2>
 <ul>
 <li>Built and measured on one GPU (NVIDIA RTX 4060, 8 GB VRAM, sm_89, in a laptop with 16 GB RAM) with nvcc 13.5. Nothing else is tested.</li>
-<li>The remaining HumanEval gap to the lab number (about 1 pt for W4A8) is not closed. I couldn't test the lab's exact prompt or extraction because they aren't published.</li>
-<li>I haven't run my own bf16 reference on HumanEval-164 × 3 seeds (roughly 8 hours of GPU). It would show whether the engine has more token-incoherence failures than bf16.</li>
+<li>The remaining HumanEval gap to the lab number (about 1 pt for W4A8) is not closed. The original bf16 model falls short in my setup too (66.7 vs 70.7), so quantization doesn't explain it. I couldn't test the lab's exact prompt or extraction because they aren't published.</li>
+<li>Some HumanEval failures are garbled code rather than wrong logic. The original bf16 model does this too, and I see no sign that 4-bit makes it worse.</li>
 <li>W4 free-run trajectories diverge from bf16 earlier than the W8 control does. Throughput also swings with when the stable-stop rule fires.</li>
 <li>The largest-context figures (~9.8k with fp8 KV, ~4.7k with fp16) are interpolated, not measured.</li>
 <li>Reliable recall is about 4k tokens. Longer prompts run, but the model (bf16 too) mostly uses only the last few thousand tokens.</li>
