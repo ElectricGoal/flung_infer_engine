@@ -1,0 +1,45 @@
+== sample check 02:52:04
+same seed identical 10/10 | temperature 1e-3 == greedy 10/10 | temperature 0.6 differs from greedy in 10/10, 3.896 tokens/forward
+== parity r8 02:52:58
+{"scored": 128}
+wrote logs/par_refR8.npy (128, 262272)
+engine vs fake-quant reference: positions 128, same top-1 93.8%, mean KL 0.0663 (max 1.0674), max |dlogit| 33.186, ref margin where top-1 differs: [0.144, 0.017, 0.138, 1.13, 0.466, 0.711, 0.039, 0.075]
+engine vs bf16: positions 128, same top-1 92.2%, mean KL 0.0875 (max 1.3674), max |dlogit| 26.171, ref margin where top-1 differs: [1.5, 0.5, 0.125, 1.375, 0.062, 0.125, 0.5, 0.375]
+fake-quant reference vs bf16: positions 128, same top-1 93.8%, mean KL 0.0918 (max 0.9866), max |dlogit| 38.670, ref margin where top-1 differs: [0.5, 1.484, 0.125, 0.062, 0.5, 0.188, 0.125, 0.75]
+== flung 02:53:23
+prompts 4 4 identical ids: True tokens [128, 384, 128, 128]
+== orbit cases 02:53:32
+quantization error of this case (vs x W^T): 0.1738410237491073
+orbit a4 N=4096 K=2048 rounds=1 splits=1 rel=9.16e-08  0.034 ms (N=32: 0.021 ms)
+quantization error of this case (vs x W^T): 0.17377307971153064
+orbit a4 N=2048 K=2048 rounds=1 splits=1 rel=9.17e-08  0.030 ms (N=32: 0.026 ms)
+quantization error of this case (vs x W^T): 0.1687754248452722
+orbit a4 N=2048 K=1024 rounds=1 splits=1 rel=8.53e-08  0.020 ms (N=32: 0.017 ms)
+== ab 02:53:37
+repo: identical: 20 of 20 prompts | AR 86.2 tok/s, 11.60 ms/forward | speculative 149.3 tok/s, 29.49 ms/forward, 4.401 tokens/forward
+repo2: identical: 20 of 20 prompts | AR 85.9 tok/s, 11.64 ms/forward | speculative 153.6 tok/s, 28.66 ms/forward, 4.401 tokens/forward
+== vram 02:56:22
+{'prompt_tokens': 3000, 'n_tokens': 27, 'prefill_ms': 1809.4, 'decode_ms': 232.1, 'tok_s': 112.01, 'tokens_per_forward': 5.2, 'peak_vram_mb': 6716}
+ctx 4096 prompt long3k: nvidia-smi peak 6406 MB, idle before 38 MB
+{'prompt_tokens': 12000, 'n_tokens': 178, 'prefill_ms': 15279.8, 'decode_ms': 4070.0, 'tok_s': 43.49, 'tokens_per_forward': 4.317, 'peak_vram_mb': 7224}
+ctx 16384 prompt long12k: nvidia-smi peak 6890 MB, idle before 38 MB
+== bf16 reply 02:56:47
+Found the latest cached dataset configuration 'main' at ~/.cache/huggingface/datasets/openai___gsm8k/main/0.0.0/740312add88f781978c0658806c59bc2815b9866 (last modified on Tue Dec  8 18:13:58 2026).
+gsm8k/2: bf16 argmax == engine reply token at 92.2% of 500 reply positions; bf16 first reply tokens: 'Let buys a house for $80,000 and puts in $'
+gsm8k/3: bf16 argmax == engine reply token at 89.8% of 500 reply positions; bf16 first reply tokens: 'James runs 3 sprints each week, and each sprint is 60 meters'
+gsm8k/4: bf16 argmax == engine reply token at 94.8% of 500 reply positions; bf16 first reply tokens: 'Let are given: EveryEvery day, Wendi feeds each of her chickens three'
+== exam humaneval greedy first 60 02:57:30, limit 2164 s
+Using the latest cached version of the dataset since openai/openai_humaneval couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'openai_humaneval' at ~/.cache/huggingface/datasets/openai___openai_humaneval/openai_humaneval/0.0.0/7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544 (last modified on Tue Dec  8 19:08:28 2026).
+loaded: weights 6002 MB, VRAM used 6716 MB
+zaya_humaneval_greedy.jsonl: n 60 acc 78.3 | decode tok/s 131.5 (tokens after the first / decode time) | tokens/forward 4.248 | ms/forward 32.31 | mean reply 326 tok | peak VRAM 6716 MB | hit max-new 6
+== exam gsm8k t06 first 60 03:00:11, limit 2003 s
+Using the latest cached version of the dataset since openai/gsm8k couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'main' at ~/.cache/huggingface/datasets/openai___gsm8k/main/0.0.0/740312add88f781978c0658806c59bc2815b9866 (last modified on Tue Dec  8 18:13:58 2026).
+loaded: weights 6002 MB, VRAM used 6716 MB
+zaya_gsm8k_t06.jsonl: n 60 acc 70.0 | decode tok/s 97.2 (tokens after the first / decode time) | tokens/forward 3.298 | ms/forward 33.93 | mean reply 881 tok | peak VRAM 6716 MB | hit max-new 20
+== exam humaneval t06 first 60 03:09:24, limit 1450 s
+Using the latest cached version of the dataset since openai/openai_humaneval couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'openai_humaneval' at ~/.cache/huggingface/datasets/openai___openai_humaneval/openai_humaneval/0.0.0/7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544 (last modified on Tue Dec  8 19:08:28 2026).
+loaded: weights 6002 MB, VRAM used 6716 MB
+zaya_humaneval_t06.jsonl: n 60 acc 86.7 | decode tok/s 125.6 (tokens after the first / decode time) | tokens/forward 4.245 | ms/forward 33.79 | mean reply 324 tok | peak VRAM 6716 MB | hit max-new 5

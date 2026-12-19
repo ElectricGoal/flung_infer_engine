@@ -1,0 +1,6 @@
+layers.7.qkv: int8 rtn relerr 0.0065
+layers.7.o: int8 rtn relerr 0.0059
+layers.7.e3.down: orbit relerr 0.1072
+layers.7.e5.gate_up: orbit relerr 0.1073
+embed int8 rows 0..4095: relerr 0.0232
+zaya convert round trip ok

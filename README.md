@@ -1,6 +1,13 @@
 # flung_infer_engine
 
-A small C++/CUDA inference engine for [FLUNG 8B](https://huggingface.co/black-forest-labs/flung-8b), a semi-autoregressive flow language model. It shrinks the 18 GB bf16 checkpoint to a 4.46 GB engine file and runs it on a laptop with an NVIDIA RTX 4060 (8 GB VRAM) and 16 GB of RAM. There is no PyTorch at inference; Python is only used for the offline converter and the tokenizer front end.
+A small C++/CUDA inference engine for diffusion language models on a laptop with an NVIDIA RTX 4060 (8 GB VRAM) and 16 GB of RAM. There is no PyTorch at inference; Python is only used for the offline converter and the tokenizer front end. Two models run on it:
+
+| Model | Kind | Original | Engine file | Speed on the RTX 4060 |
+|---|---|---|---|---|
+| [FLUNG 8B](https://huggingface.co/black-forest-labs/flung-8b) | semi-autoregressive flow model, 128-token blocks | 18 GB bf16 | 4.46 GB | 167 to 232 tok/s |
+| [ZAYA1.5-8B-Diffusion](https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion) | self-speculative diffusion model: drafts with a diffusion head, verifies autoregressively in the same pass | 19 GB bf16 | 6.00 GB | 87 to 153 tok/s (86 on short replies without the drafts) |
+
+Most of this README is about FLUNG 8B, the first model. ZAYA has [its own section](#zaya15-8b-diffusion).
 
 Project site (visual explainer): <https://electricgoal.github.io/flung_infer_engine/>
 
@@ -37,6 +44,58 @@ The same model also exists as [GGUF files for llama.cpp](https://huggingface.co/
 | Peak VRAM | 6821 MB | 6722 MB | 7436 MB | 6484 MB |
 
 A reply takes about a third of the time. Both runners need the same number of forwards per block, so the gain is all in the time of one forward. The scores are level, except Q3_K_M on HumanEval (-6.9 points, 95% CI -12.2 to -1.6). The weights are not identical (that model carries an abliteration edit), so read the scores as a check that speed was not bought with accuracy. Details and limits: [RESULTS.md](RESULTS.md#compared-with-gguf-files-in-llamacpp).
+
+## ZAYA1.5-8B-Diffusion
+
+[ZAYA1.5-8B-Diffusion](https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion) (Zyphra, Apache 2.0) is a different kind of diffusion language model. It is a 40-layer mixture-of-experts model (16 experts per layer, one per token) with a diffusion draft head. In one forward pass it checks the tokens drafted in the pass before, exactly as an autoregressive model would, and drafts the next ones. The output is the same as plain autoregressive decoding; the drafts only make it faster.
+
+The engine runs it on the RTX 4060 from a 6.00 GB file (`zaya_engine`, `src/zaya*`). The experts, which hold 8 of the 8.8 billion parameters, are quantized with Orbit (4-bit weights and activations, no calibration data), as for FLUNG.
+
+| RTX 4060 (8 GB VRAM), default engine file | |
+|---|---|
+| Speed with drafts, greedy | 153 tok/s (4.4 tokens per forward, 28.7 ms per forward) |
+| Speed with drafts, temperature 0.6 / top-p 0.95 | 149 tok/s (4.5 tokens per forward) |
+| Speed without drafts (`--ar`) | 86 tok/s (11.6 ms per forward) |
+| Output with drafts against without, greedy | identical, 20 of 20 replies |
+| Same next token as the original bf16 model | about 91% of positions (1,374 positions of exam answers) |
+| Speed over whole exams, where replies are long | 87 tok/s on GSM8K, 99 tok/s on HumanEval (3.2 and 3.7 tokens per forward) |
+| GSM8K, first 200, greedy | 86.5% (173); 31 replies hit the 4096-token limit, and 166 of the 169 that finished are right |
+| HumanEval, 164, greedy | 75.6% (124); 17 replies hit the limit |
+| HumanEval, 164, temperature 0.6 / top-p 0.95 | 77.4% (127); 19 replies hit the limit |
+| VRAM | 6406 MiB at the default `--ctx 4096`; 6890 MiB with a 12k-token prompt at `--ctx 16384` |
+| Converting | 5.5 min on the CPU, 6.3 GB of RAM |
+
+The first three speeds are decode speeds on 20 exam prompts with 256 new tokens, two alternating rounds. In long replies fewer drafts are accepted and attention over the longer text takes more time, so whole exams run at 87 to 99 tok/s. I could not run the original bf16 model's exams on this laptop (19 GB), so there is no bf16 score to compare with; the lab publishes neither exam.
+
+**Replies are long.** With thinking off the model still reasons at length in its reply: the median GSM8K reply is 949 tokens, and 31 of 200 reach the 4096-token limit, most of them without an answer. I checked that this is not a repetition loop or a wrong chat template, and the bf16 model agrees with the engine's next token along such replies as often as elsewhere, but I have no bf16 replies to compare lengths with. A GSM8K reply that finishes is almost always right. Read the GSM8K score with that in mind.
+
+```sh
+cmake -S . -B build -G Ninja && ninja -C build zaya_engine
+
+# Option A: download the engine file and tokenizer (6 GB)
+hf download ElectricGoal/zaya1.5-8b-diffusion-engine zaya8b_orbit.eng --local-dir out
+hf download ElectricGoal/zaya1.5-8b-diffusion-engine tokenizer.json tokenizer_config.json chat_template.jinja --local-dir models/zaya
+
+# Option B: convert the original model yourself (19 GB download, 5.5 min, CPU only)
+hf download Zyphra/ZAYA1.5-8B-Diffusion --local-dir models/zaya
+python tools/convert_zaya.py models/zaya out/zaya8b_orbit.eng
+
+tools/zaya "What is 17 * 23?"                                  # greedy, with drafts
+tools/zaya "..." --temperature 0.6 --top-p 0.95 --seed 1       # the lab's sampling setting
+tools/zaya "..." --think on --max-new 4096                     # with a thinking block; --ar turns the drafts off
+```
+
+`tools/zaya` needs `transformers` for the tokenizer and chat template. The raw engine reads token ids and prints JSON, like `flung_engine`: `build/zaya_engine out/zaya8b_orbit.eng [--ar] [--drafts 7] [--temperature T --top-p P --seed N] [--max-new N] [--ctx N] < ids.txt`.
+
+How it is built:
+
+- **Experts: Orbit W4A4.** One fixed rotation is shared by all experts, so a token's activations are rotated and quantized once per layer. Every input is close to Gaussian after one rotation, so no second rotation is needed here.
+- **Attention: 8-bit weights, fp16 activations.** Attention is small (about 2% of the weights) but the most sensitive part: at 4 bits it causes two thirds of the total loss.
+- **Output head and embedding: int8. Draft head: Orbit W4A4 plus an int8 Markov table.** Quantizing the draft head can change which drafts are proposed, never the output.
+- **Sampling with drafts** uses block verification, so the sampled text has the same distribution as without drafts. I checked this over 1,500 seeds.
+- Router, convolutions and norms stay fp32.
+
+Not done: a bf16 exam baseline, context beyond 12k tokens (decode falls to 43 tok/s at 12k), other GPUs. The quantization study, every check and the exam details are in [eval/zaya/study.md](eval/zaya/study.md); numbers are in [RESULTS.md](RESULTS.md#zaya15-8b-diffusion).
 
 ## Requirements
 
@@ -190,6 +249,7 @@ Details and diagrams are on the [project site](https://electricgoal.github.io/fl
 | `src/` | Kernels (`gemm.cu`, `gemm_a8.cu`, `gemm_a4.cu` for SVDQ, `gemm_orbit.cu` for Orbit, `head.cu` for the output head, `attn.cu`, `ops.cu`, `sampler.cu`), Ops (`flung_ops.*`), the FLUNG model and sampler loop (`engine.cu`), the engine-file loader (`weights.*`), `main.cpp` (`flung_engine`) |
 | `src/rt/` | Model-agnostic runtime: Op registry, init forward, graph regions, side streams, trace (see [Engine structure](#engine-structure)) |
 | `tools/` | `convert.py` (checkpoint -> engine file), `orbit.py` (Orbit's rotation and grids), `check_convert.py`, `flung` (chat CLI) |
+| `src/zaya*`, `tools/convert_zaya.py`, `tools/zaya`, `ref/zaya_ref.py`, `eval/zaya_eval.py`, `eval/zaya/` | ZAYA1.5-8B-Diffusion: kernels and engine (`zaya_engine`), converter, chat CLI, bf16 reference and fake-quantization study, exams, study notes and logs |
 | `tests/` | GEMM unit test, kernel parity, golden replay, benchmarks and profiling helpers |
 | `eval/` | GSM8K / HumanEval / MBPP / SVAMP harness and recorded results, see [eval/README.md](eval/README.md) |
 | `ref/` | Python bf16 reference, quantization study, the GPTQ v2 / SVDQ quantizer (`svdq.py`, `svdq_run.py`) and recipe generators |
@@ -245,6 +305,7 @@ nvcc 13.5 (CUDA UMD 13.5, driver 620.85.02), torch 2.15.0+cu132, tokenizers 0.23
 
 - Model weights: FLUNG 8B by Black Forest Labs, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). They are not redistributed in this repo; the converted engine files and 4-bit weights on [Hugging Face](https://huggingface.co/ElectricGoal/flung-8b-engine) are shared under the same license, non-commercial only.
 - Tokenizer: Qwen3's, Apache 2.0.
+- ZAYA1.5-8B-Diffusion by Zyphra, [Apache 2.0](https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion). Its weights are not in this repo; the converted engine file is on [Hugging Face](https://huggingface.co/ElectricGoal/zaya1.5-8b-diffusion-engine) under the same license.
 - Calibration prompts in `golden/quant/refit/calib_mixed_prompts.jsonl`: picked from [Dolly 15k](https://huggingface.co/datasets/databricks/databricks-dolly-15k) (Databricks, CC BY-SA 3.0), [MATH](https://huggingface.co/datasets/EleutherAI/hendrycks_math) (MIT) and [CodeAlpaca 20k](https://huggingface.co/datasets/sahil2801/CodeAlpaca-20k) (CC BY 4.0); each keeps its license.
 - Paper: Abdessaied et al., *Towards Training Your Language Flow Model from Scratch*, 2026, arXiv:2612.06003.
 - Orbit follows OrbitQuant, arXiv:2607.02461; SVDQ follows SVDQuant, arXiv:2411.05007.

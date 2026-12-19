@@ -261,8 +261,10 @@ __device__ __forceinline__ void imma8_acc(int (&c)[4], const uint4& a, uint32_t 
 template <int AB, bool GLU>
 __global__ void __launch_bounds__(WARPS * 32, MIN_BLOCKS)
     orbit_gemm_kernel(const uint4* __restrict__ A, const float2* __restrict__ X, const uint4* __restrict__ W,
-                      const float2* __restrict__ Wc, uint4 lut, void* __restrict__ C, int N, int K, int per) {
+                      const float2* __restrict__ Wc, uint4 lut, void* __restrict__ C, int N, int K, int per, int mfl) {
+  // mfl: m16 fragments that hold rows in use (MF: all 128 rows); the others are neither computed nor written
   const int lane = threadIdx.x & 31, m0 = (threadIdx.x >> 5) * MW, g = lane >> 2, tq = lane & 3, nb = blockIdx.x, KG = K / G4;
+  if (m0 >= mfl) return;
   const int k0 = blockIdx.y * per, last = min(KG, k0 + per) - 1;
   int acc[MW][NF][4];
 #pragma unroll
@@ -281,6 +283,7 @@ __global__ void __launch_bounds__(WARPS * 32, MIN_BLOCKS)
       if (AB == 4) {
 #pragma unroll
         for (int mf = 0; mf < MW; mf++) {
+          if (m0 + mf >= mfl) continue;
           const uint4 am = a[(e * MF + mf) * 32];
 #pragma unroll
           for (int nf = 0; nf < NF; nf++) imma_acc(acc[mf][nf], am, q[nf][0], q[nf][1]);
@@ -293,6 +296,7 @@ __global__ void __launch_bounds__(WARPS * 32, MIN_BLOCKS)
           for (int nf = 0; nf < NF; nf++) lut8(q[nf][h], lut.x, lut.y, lut.z, lut.w, b[nf][0], b[nf][1]);
 #pragma unroll
           for (int mf = 0; mf < MW; mf++) {
+            if (m0 + mf >= mfl) continue;
             const uint4 am = a[((e * MF + mf) * 2 + h) * 32];
 #pragma unroll
             for (int nf = 0; nf < NF; nf++) imma8_acc(acc[mf][nf], am, b[nf][0], b[nf][1]);
@@ -342,22 +346,30 @@ __global__ void __launch_bounds__(WARPS * 32, MIN_BLOCKS)
     }
 }
 
-template <int AB, bool GLU, class Src>
-void run_ab(Src src, const QLinear& W, const OrbitScratch& b, void* C, int splits, cudaStream_t st) {
+template <int AB, class Src>
+void prep_ab(Src src, const QLinear& W, const OrbitScratch& b, cudaStream_t st, int rows = BLK) {
   if (W.perm2 && W.K > R2 * PT) throw std::runtime_error("orbit: K too large for the second rotation round");
   static const bool smem = getenv("FLUNG_ORBIT_SMEM_PREP") != nullptr;  // the older shared-memory transform (A/B timing)
   const size_t sm = W.K * sizeof(float);
   if (!smem && W.hlog == 9 && W.K <= 8 * 512)
-    orbit_prep_reg_kernel<AB, 16><<<BLK, PT, sm, st>>>(src, W.perm, W.sign, W.perm2, W.sign2, W.K, W.step, b.a, b.x);
+    orbit_prep_reg_kernel<AB, 16><<<rows, PT, sm, st>>>(src, W.perm, W.sign, W.perm2, W.sign2, W.K, W.step, b.a, b.x);
   else if (!smem && W.hlog == 7 && W.K <= 80 * 128)
-    orbit_prep_reg_kernel<AB, 4><<<BLK, PT, sm, st>>>(src, W.perm, W.sign, W.perm2, W.sign2, W.K, W.step, b.a, b.x);
+    orbit_prep_reg_kernel<AB, 4><<<rows, PT, sm, st>>>(src, W.perm, W.sign, W.perm2, W.sign2, W.K, W.step, b.a, b.x);
   else
-    orbit_prep_kernel<AB><<<BLK, PT, sm, st>>>(src, W.perm, W.sign, W.perm2, W.sign2, W.K, W.hlog, W.step, b.a, b.x);
+    orbit_prep_kernel<AB><<<rows, PT, sm, st>>>(src, W.perm, W.sign, W.perm2, W.sign2, W.K, W.hlog, W.step, b.a, b.x);
   CK(cudaGetLastError());
+}
+template <int AB, bool GLU>
+void gemm_ab(const QLinear& W, const OrbitScratch& b, void* C, int splits, cudaStream_t st, int rows = BLK) {
   const int per = (W.K / 128 + splits - 1) / splits * 2;  // groups per split, even
   orbit_gemm_kernel<AB, GLU><<<dim3(W.N / WN, splits), WARPS * 32, 0, st>>>(
-      reinterpret_cast<const uint4*>(b.a), b.x, reinterpret_cast<const uint4*>(W.w), W.wc, W.lut, C, W.N, W.K, per);
+      reinterpret_cast<const uint4*>(b.a), b.x, reinterpret_cast<const uint4*>(W.w), W.wc, W.lut, C, W.N, W.K, per, (rows + 15) / 16);
   CK(cudaGetLastError());
+}
+template <int AB, bool GLU, class Src>
+void run_ab(Src src, const QLinear& W, const OrbitScratch& b, void* C, int splits, cudaStream_t st) {
+  prep_ab<AB>(src, W, b, st);
+  gemm_ab<AB, GLU>(W, b, C, splits, st);
 }
 template <bool GLU, class Src>
 void run(Src src, const QLinear& W, const OrbitScratch& b, void* C, int splits, cudaStream_t st) {
@@ -369,6 +381,17 @@ void run(Src src, const QLinear& W, const OrbitScratch& b, void* C, int splits, 
 
 void orbit_linear(const half* x, const QLinear& W, const OrbitScratch& b, float* C, int splits, cudaStream_t st) {
   run<false>(SrcHalf{x, W.K}, W, b, C, splits, st);
+}
+void orbit_prep(const half* x, const QLinear& W, const OrbitScratch& b, cudaStream_t st, int rows) {
+  if (W.abits == 8) prep_ab<8>(SrcHalf{x, W.K}, W, b, st, rows);
+  else prep_ab<4>(SrcHalf{x, W.K}, W, b, st, rows);
+}
+void orbit_gemm(const QLinear& W, const OrbitScratch& b, void* C, int splits, bool glu, cudaStream_t st, int rows) {
+  if (W.abits == 8) glu ? gemm_ab<8, true>(W, b, C, 1, st, rows) : gemm_ab<8, false>(W, b, C, splits, st, rows);
+  else glu ? gemm_ab<4, true>(W, b, C, 1, st, rows) : gemm_ab<4, false>(W, b, C, splits, st, rows);
+}
+void orbit_linear_glu(const half* x, const QLinear& W, const OrbitScratch& b, half* u, cudaStream_t st) {
+  run<true>(SrcHalf{x, W.K}, W, b, u, 1, st);
 }
 void orbit_linear_ln(const float* h, const float2* stats, const FwdParams* p, int layer, int which, const QLinear& W,
                      const OrbitScratch& b, float* C, int splits, cudaStream_t st) {

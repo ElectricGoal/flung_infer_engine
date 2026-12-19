@@ -519,6 +519,85 @@ Natalia teacher-forced argmax agreement:
 ### Long context
 - The code word in a 3791-token prompt is recalled at ctx 4096 with fp16 KV, with a peak of 7471 MB.
 
+## ZAYA1.5-8B-Diffusion
+
+The second model on the engine: [Zyphra/ZAYA1.5-8B-Diffusion](https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion), 40 layers, 16 experts per layer with one
+active per token, and a diffusion draft head for self-speculative decoding. RTX 4060 Laptop GPU (8 GB), `out/zaya8b_orbit.eng`
+(sha256 `482d49bc...95a1`, 6.00 GB; a second conversion from the committed code gave the same checksum). Design, the quantization
+study and every check: [eval/zaya/study.md](eval/zaya/study.md). Logs: `eval/zaya/logs/`.
+
+### What is quantized how
+
+| Part | Share of the weights | Format |
+|---|---|---|
+| 16 experts per layer (gate/up and down) | 8.0 of 8.8 billion | Orbit W4A4: one rotation for all experts, int4 weights with one scale per row, int4 activations with one scale per token |
+| Attention (q, k, v, o) | 0.2 billion | int8 weights in groups of 128, fp16 activations |
+| Embedding and output head (tied) | 0.54 billion | int8 |
+| Draft output layer / Markov head | 0.54 / 0.13 billion | Orbit W4A4 / fp16 and int8 |
+| Router, convolutions, norms | small | fp32 |
+
+Teacher-forced on exam answers against the bf16 model (fake quantization in Python, 1,374 positions; the second number is a second
+set of 1,656 positions):
+
+| Variant | Same top token as bf16 | KL |
+|---|---|---|
+| Everything W4A4, attention included | 87.1% / 85.1% | 0.281 / 0.297 |
+| Experts W4A4, attention bf16 | 91.8% / 90.6% | 0.094 / 0.116 |
+| **Experts W4A4, attention int8 weights (the engine file)** | 91.4% / 90.3% | 0.104 / 0.100 |
+| The same, plus 8-bit activations into the experts' first linear (not built) | 93.3% / 92.0% | 0.078 / 0.079 |
+
+The engine itself against bf16 on 590 answer positions of 32 other texts: 90.2%. The rotation seed alone moves these numbers by about
+1.4 points, so differences below that are noise.
+
+### Speed, memory, equality
+
+20 exam prompts (10 GSM8K, 10 HumanEval), 256 new tokens, two alternating rounds; decode speed is (tokens - 1) / decode time.
+
+| | tok/s | ms per forward | tokens per forward |
+|---|---|---|---|
+| Autoregressive (`--ar`), greedy | 86.3, 86.0 | 11.6 | 1 |
+| With drafts, greedy | 153.4, 153.3 | 28.7 | 4.40 |
+| Autoregressive, temperature 0.6 / top-p 0.95 | 82.2 | 12.2 | 1 |
+| With drafts, temperature 0.6 / top-p 0.95 | 148.9, 149.1 | 30.4 | 4.52 |
+
+- Greedy output with drafts is token for token the autoregressive output: 20 of 20 replies, in both rounds.
+- Sampling with drafts is consistent with the distribution of sampling without, within the noise of this test. One prompt, 1,500 seeds each, total variation distance of
+  the joint distribution of the first tokens (the last column is two autoregressive runs with different seeds, so it is the noise):
+
+  | First k tokens | drafts vs AR, temperature 1 | AR vs AR | drafts vs AR, 0.6 / 0.95 | AR vs AR |
+  |---|---|---|---|---|
+  | 1 | 0.041, 0.046 | 0.051 | 0.019, 0.016 | 0.009 |
+  | 4 | 0.083, 0.100 | 0.091 | 0.038, 0.025 | 0.023 |
+  | 8 | 0.127, 0.137 | 0.135 | 0.038, 0.025 | 0.025 |
+
+- VRAM (nvidia-smi peak): 6406 MiB at `--ctx 4096` (20 prompts, and a 3,000-token prompt); 6568 MiB during the exams at `--ctx 8192`; 6890 MiB at `--ctx 16384` with a 12,000-token prompt, where decode falls to 43.5 tok/s.
+- A speculative pass has 24 rows (8 to verify, 16 mask rows) which use about 12 of the 16 experts of each layer, so the expert
+  weights are read about 12 times instead of once. That is why a pass with drafts costs 2.5 times a plain one, and the gain is 1.8x and not 4.4x.
+- FLUNG is unchanged: `flung_engine` built from `main` and from this branch give identical token ids on 4 prompts with `flung8b_orbit.eng`.
+
+### Exams
+
+`eval/zaya_eval.py`, prompts and scoring of `eval/tasks.py`, the model's chat template with thinking off, speculative decoding,
+`--max-new 4096 --ctx 8192`. Replies: `eval/results/zaya_*.jsonl`.
+
+| | Score | Replies at the 4096-token limit | Finished replies right | Mean / median reply | tok/s | Tokens per forward |
+|---|---|---|---|---|---|---|
+| GSM8K, first 200, greedy | **86.5%** (173) | 31 (7 right) | 166 of 169 | 1547 / 949 tokens | 86.8 | 3.18 |
+| HumanEval, 164, greedy | **75.6%** (124) | 17 (1 right) | 123 of 147 | 808 / 247 tokens | 99.2 | 3.72 |
+| HumanEval, 164, temperature 0.6 / top-p 0.95, seed 1973 | **77.4%** (127) | 19 | | 1054 tokens | 91.7 | 3.61 |
+| GSM8K, first 104 only (stopped for time), temperature 0.6 / top-p 0.95, seed 1973 | 86.5% (90); greedy on the same 104: 89.4% (93) | 15 (3 right) | 87 of 89 | 1530 tokens | 83.9 | 3.18 |
+
+- **The scores depend on the reply budget.** With thinking off the model still deliberates in its reply, and 31 of 200 GSM8K replies
+  reach 4096 tokens, most without an answer. Of the GSM8K replies that finish, 98% are right.
+- Whole exams run at 87 to 99 tok/s, not the 153 tok/s of the 256-token test: long replies accept fewer drafts (3.2 to 3.7 tokens
+  per forward against 4.4), and a forward takes 37 ms instead of 29 as the text grows.
+
+- I have no bf16 scores. The original does not fit this laptop (19 GB), and the lab publishes neither exam.
+- With `--max-new 1536` the first 60 GSM8K problems score 73.3%, with 4096 they score 90.0%: the score follows the budget.
+  Every GSM8K reply that ended within 1536 tokens was right (70 of 70 in the first 113).
+- The long replies are not repetition loops and the chat template is the tokenizer's own. Along three capped replies the bf16
+  model picks the engine's next token at 90 to 95% of positions, as on other text. Whether bf16 replies are as long is not known.
+
 ## Known gaps
 - W4 quality: free-run trajectories diverge from bf16 earlier than the W8 control does.
 - FP8 KV scales (per-row, fa57d86) show no measurable parity effect vs unscaled on natalia in any engine tested.

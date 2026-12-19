@@ -1,0 +1,14 @@
+== zaya_orbit
+profile, ms per forward over 128: qkv 0.90, cca 0.66, attention 0.74, o+residual 0.74, norm+router 1.45, expert prep+sync 0.37, experts 2.00, head 3.63, draft head 0.00
+profile, ms per forward over 28: qkv 1.03, cca 1.70, attention 0.77, o+residual 0.78, norm+router 3.87, expert prep+sync 0.39, experts 13.10, head 3.80, draft head 1.54
+drafting 2.62 ms per forward
+loaded: weights 5892 MB, VRAM used 6607 MB
+loaded: weights 5892 MB, VRAM used 6607 MB
+identical: 20 of 20 prompts | AR 94.6 tok/s, 10.57 ms/forward | speculative 128.7 tok/s, 27.69 ms/forward, 3.564 tokens/forward
+== zaya_r8
+profile, ms per forward over 56: qkv 1.51, cca 0.67, attention 0.53, o+residual 1.29, norm+router 1.51, expert prep+sync 0.40, experts 2.16, head 3.80, draft head 0.00
+profile, ms per forward over 8: qkv 1.91, cca 1.95, attention 0.56, o+residual 1.49, norm+router 4.42, expert prep+sync 0.59, experts 13.80, head 4.39, draft head 1.39
+drafting 2.44 ms per forward
+loaded: weights 6002 MB, VRAM used 6716 MB
+loaded: weights 6002 MB, VRAM used 6716 MB
+identical: 20 of 20 prompts | AR 85.2 tok/s, 11.74 ms/forward | speculative 149.1 tok/s, 29.52 ms/forward, 4.401 tokens/forward

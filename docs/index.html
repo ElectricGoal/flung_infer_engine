@@ -583,6 +583,26 @@
 <p class="cap">164 HumanEval and 200 GSM8K questions, seeds 1973 to 1975, 64 steps, RTX 4060 laptop, llama.cpp at commit 0a06981 with the patch from that repository. Time for one answer runs from sending the prompt to the last token. Passes per block and time per pass are from the first 30 GSM8K questions. I did not test their larger files (they do not fit in 8 GB) or their NVFP4 file, and I did not look inside llama.cpp to see where its time goes. Full numbers and limits: <a href="https://github.com/ElectricGoal/flung_infer_engine/blob/main/RESULTS.md#compared-with-gguf-files-in-llamacpp">RESULTS.md</a>.</p>
 </div>
 
+<div class="card" id="zaya">
+<h3>A second model: ZAYA1.5-8B-Diffusion</h3>
+<p style="margin-top:0">The engine now runs a second model, <a href="https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion">ZAYA1.5-8B-Diffusion</a> by Zyphra. It mixes two ways of writing. In every pass it <b>checks</b> a few guessed tokens one by one, the way an ordinary model writes, and at the same time <b>guesses</b> the next few with a diffusion head. Guesses that pass the check are kept, so one pass writes several tokens. The text is the same as without guessing; only the speed changes. <b>On the same laptop it writes 153 tokens per second from a 6.00&nbsp;GB file; the original is 19&nbsp;GB.</b></p>
+<div class="tw"><table>
+<tr><th></th><th>With guesses</th><th>Without</th></tr>
+<tr><td>Speed</td><td><b>153 tok/s</b></td><td>86 tok/s</td></tr>
+<tr><td>Tokens written per pass</td><td>4.4</td><td>1</td></tr>
+<tr><td>Time per pass</td><td>28.7 ms</td><td>11.6 ms</td></tr>
+<tr><td>Same text?</td><td colspan="2">Yes: identical in 20 of 20 answers</td></tr>
+<tr><td>Speed with the lab's sampling setting</td><td><b>149 tok/s</b></td><td>82 tok/s</td></tr>
+</table></div>
+<ul class="dul">
+<li><b>How it is shrunk.</b> The model has 40 layers, and each layer has 16 "experts", of which every token uses one. The experts hold 8 of the 8.8 billion weights. They get the same treatment as FLUNG: <a href="#how-orbit">Orbit</a>, 4-bit weights and 4-bit activations, with no sample text needed.</li>
+<li><b>What stays larger.</b> The attention part is only 2% of the weights but the most fragile: at 4 bits it caused two thirds of the total error. It stays at 8 bits. With that, the engine picks the same next token as the original about 91% of the time.</li>
+<li><b>Why not 4 times faster?</b> A pass with guesses carries 24 rows, and they use about 12 of the 16 experts, so 12 times as many weights are read. A pass costs 2.5 times as much and writes 4.4 times as many tokens.</li>
+<li><b>Scores.</b> On 200 math problems (GSM8K) it gets 86.5% right, and on 164 coding problems (HumanEval) 75.6%. The model likes to think out loud at length: 31 of the 200 math answers ran into my limit of 4096 tokens, most before reaching an answer. Of the answers that finished, 98% were right. In such long answers fewer guesses pass, and the speed is 87 to 99 tokens per second.</li>
+</ul>
+<p class="cap">RTX 4060 laptop, 20 exam questions with 256 new tokens for the speeds. Sampling setting: temperature 0.6, top-p 0.95; with it, guesses are checked by block verification, and over 1,500 seeds the first tokens had the same distribution with and without guesses. I could not run the 19&nbsp;GB original on this laptop, so there is no score of the original to compare with. Details: <a href="https://github.com/ElectricGoal/flung_infer_engine/blob/main/eval/zaya/study.md">study</a>, <a href="https://github.com/ElectricGoal/flung_infer_engine/blob/main/RESULTS.md#zaya15-8b-diffusion">numbers</a>, <a href="https://huggingface.co/ElectricGoal/zaya1.5-8b-diffusion-engine">engine file</a>.</p>
+</div>
+
 <details>
 <summary>For experts: every seed, and the paired comparison</summary>
 <p>64 steps, seeds 1973 to 1980 in order. "Minus v1" is the per-problem difference over all 764 problems: bootstrap 95% CI and sign test p. If the range in brackets includes 0, or p is large, there is no evidence of a real difference.</p>

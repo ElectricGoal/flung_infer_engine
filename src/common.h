@@ -91,6 +91,11 @@ void pair_glu(const QLinear& W);
 // gemm_orbit.cu (OrbitQuant W4A4): rotates and quantizes x itself; _ln: x = LN(h) + modulation; _glu: u [128][N/2] = SwiGLU,
 // gate and up columns paired per 32 by the converter.
 void orbit_linear(const half* x, const QLinear& W, const OrbitScratch& b, float* C, int splits, cudaStream_t st);
+// the two halves of orbit_linear: x rotated and quantized once into b, then GEMMs of any W with the same K and rotation.
+// rows: only the first `rows` rows are prepared / computed / written (the rest of C keeps old values)
+void orbit_prep(const half* x, const QLinear& W, const OrbitScratch& b, cudaStream_t st, int rows = BLK);
+void orbit_gemm(const QLinear& W, const OrbitScratch& b, void* C, int splits, bool glu, cudaStream_t st, int rows = BLK);
+void orbit_linear_glu(const half* x, const QLinear& W, const OrbitScratch& b, half* u, cudaStream_t st);
 void orbit_linear_ln(const float* h, const float2* stats, const FwdParams* p, int layer, int which, const QLinear& W,
                      const OrbitScratch& b, float* C, int splits, cudaStream_t st);
 void orbit_linear_ln_glu(const float* h, const float2* stats, const FwdParams* p, int layer, int which, const QLinear& W,

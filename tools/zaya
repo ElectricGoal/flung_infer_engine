@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""zaya "prompt" [--think off|on|hybrid] [--ar] [--max-new N] [--ctx N] [--ids-only] [--raw]
+
+Renders the prompt with ZAYA's chat template (its tokenizer, transformers), runs build/zaya_engine (greedy; self-speculative
+unless --ar) and prints the reply plus a stats line. --ids-only prints the prompt token ids and exits.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("prompt")
+    ap.add_argument("--model", default=os.path.join(ROOT, "models", "zaya"))
+    ap.add_argument("--engine", default=os.path.join(ROOT, "out", "zaya8b_orbit.eng"))
+    ap.add_argument("--bin", default=os.path.join(ROOT, "build", "zaya_engine"))
+    ap.add_argument("--think", default="off", choices=["off", "on", "hybrid"])
+    ap.add_argument("--max-new", type=int, default=1024)
+    ap.add_argument("--ctx", type=int, default=4096)
+    ap.add_argument("--ids-only", action="store_true")
+    ap.add_argument("--raw", action="store_true")
+    args, flags = ap.parse_known_args()
+    from transformers import AutoTokenizer
+
+    tok = AutoTokenizer.from_pretrained(args.model)
+    think = {"off": False, "on": True, "hybrid": "hybrid"}[args.think]
+    ids = tok.apply_chat_template([{"role": "user", "content": args.prompt}], add_generation_prompt=True, enable_thinking=think,
+                                  tokenize=True)
+    ids = list(ids["input_ids"] if hasattr(ids, "keys") else ids)
+    if args.ids_only:
+        print(" ".join(map(str, ids)))
+        return 0
+    cmd = [args.bin, args.engine, "--max-new", str(args.max_new), "--ctx", str(args.ctx)] + flags
+    p = subprocess.run(cmd, input=" ".join(map(str, ids)) + "\n", capture_output=True, text=True)
+    if p.returncode != 0:
+        sys.stderr.write(p.stderr)
+        return p.returncode
+    r = json.loads(p.stdout.strip().splitlines()[-1])
+    print(tok.decode(r["ids"], skip_special_tokens=True).strip())
+    print(f"\n[{r['n_tokens']} tok | {r['tok_s']:.1f} tok/s | {r['tokens_per_forward']:.2f} tok/forward | {r['ms_per_forward']:.1f} ms/forward | "
+          f"prefill {r['prompt_tokens']} tok {r['prefill_ms']:.0f} ms | peak VRAM {r['peak_vram_mb']:.0f} MB | "
+          f"{'speculative' if r['spec'] else 'autoregressive'}]", file=sys.stderr)
+    if args.raw:
+        print(p.stdout.strip(), file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
